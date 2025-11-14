@@ -128,16 +128,13 @@ jobs:
           path: packages/shared-types/dist/
 
       - name: Lint backend code
-        working-directory: ./apps/backend
-        run: npm run lint
+        run: npm run lint -w apps/backend
 
       - name: Run backend tests
-        working-directory: ./apps/backend
-        run: npm run test:cov -- --passWithNoTests
+        run: npm run test -w apps/backend -- --coverage --passWithNoTests
 
       - name: Type check backend
-        working-directory: ./apps/backend
-        run: npx tsc --noEmit
+        run: npm run type-check -w apps/backend
 
       - name: Build Lambda Layer
         working-directory: ./apps/backend
@@ -211,16 +208,13 @@ jobs:
             nextjs-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('apps/frontend/package-lock.json') }}-
 
       - name: Lint frontend code
-        working-directory: ./apps/frontend
-        run: npm run lint
+        run: npm run lint -w apps/frontend
 
       - name: Type check frontend
-        working-directory: ./apps/frontend
-        run: npx tsc --noEmit
+        run: npm run type-check -w apps/frontend
 
       - name: Run frontend tests
-        working-directory: ./apps/frontend
-        run: npm test -- --passWithNoTests || echo "No tests found"
+        run: npm test -w apps/frontend -- --passWithNoTests || echo "No tests found"
 
       - name: Build frontend
         working-directory: ./apps/frontend
