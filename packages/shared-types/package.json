@@ -1,0 +1,22 @@
+{
+  "name": "@car-parts/shared-types",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types for Car Parts E-Commerce platform",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "type-check": "tsc --noEmit"
+  },
+  "keywords": [
+    "types",
+    "typescript",
+    "shared"
+  ],
+  "author": "Kelvin Mwega",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,141 @@
+# =============================================================================
+# API GATEWAY OUTPUTS
+# =============================================================================
+
+output "api_gateway_url" {
+  description = "API Gateway invoke URL"
+  value       = module.api_gateway.invoke_url
+}
+
+output "api_gateway_id" {
+  description = "API Gateway REST API ID"
+  value       = module.api_gateway.api_id
+}
+
+output "api_gateway_stage" {
+  description = "API Gateway stage name"
+  value       = module.api_gateway.stage_name
+}
+
+output "api_gateway_custom_domain" {
+  description = "API Gateway custom domain name (if configured)"
+  value       = var.custom_domain_name != "" ? var.custom_domain_name : null
+}
+
+# =============================================================================
+# LAMBDA OUTPUTS
+# =============================================================================
+
+output "lambda_function_names" {
+  description = "Names of all Lambda functions"
+  value = {
+    auth       = module.lambda_functions["auth"].function_name
+    users      = module.lambda_functions["users"].function_name
+    products   = module.lambda_functions["products"].function_name
+    categories = module.lambda_functions["categories"].function_name
+    health     = module.lambda_functions["health"].function_name
+    # authorizer = module.lambda_authorizer.function_name # TODO: Uncomment when authorizer is implemented
+  }
+}
+
+output "lambda_function_arns" {
+  description = "ARNs of all Lambda functions"
+  value = {
+    for k, v in module.lambda_functions : k => v.function_arn
+  }
+}
+
+# =============================================================================
+# STORAGE OUTPUTS
+# =============================================================================
+
+output "s3_bucket_name" {
+  description = "S3 bucket name for product images"
+  value       = module.storage.s3_bucket_name
+}
+
+output "s3_bucket_arn" {
+  description = "S3 bucket ARN"
+  value       = module.storage.s3_bucket_arn
+}
+
+output "cloudfront_distribution_id" {
+  description = "CloudFront distribution ID"
+  value       = var.enable_cloudfront ? module.storage.cloudfront_distribution_id : null
+}
+
+output "cloudfront_domain_name" {
+  description = "CloudFront distribution domain name"
+  value       = var.enable_cloudfront ? module.storage.cloudfront_domain_name : null
+}
+
+# =============================================================================
+# MONGODB OUTPUTS
+# =============================================================================
+
+output "mongodb_connection_string" {
+  description = "MongoDB Atlas connection string"
+  value       = module.mongodb_atlas.connection_string
+  sensitive   = true
+}
+
+output "mongodb_cluster_name" {
+  description = "MongoDB Atlas cluster name"
+  value       = module.mongodb_atlas.cluster_name
+}
+
+# =============================================================================
+# NETWORKING OUTPUTS
+# =============================================================================
+
+output "vpc_id" {
+  description = "VPC ID"
+  value       = module.networking.vpc_id
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet IDs"
+  value       = module.networking.private_subnet_ids
+}
+
+# =============================================================================
+# SECURITY OUTPUTS
+# =============================================================================
+
+output "secrets_manager_arns" {
+  description = "Secrets Manager secret ARNs"
+  value       = module.security.secret_arns
+  sensitive   = true
+}
+
+# =============================================================================
+# OBSERVABILITY OUTPUTS
+# =============================================================================
+
+output "cloudwatch_dashboard_name" {
+  description = "CloudWatch dashboard name"
+  value       = module.observability.dashboard_name
+}
+
+output "cloudwatch_log_groups" {
+  description = "CloudWatch Log Group names"
+  value       = module.observability.log_group_names
+}
+
+# =============================================================================
+# SUMMARY OUTPUT
+# =============================================================================
+
+output "deployment_summary" {
+  description = "Deployment summary information"
+  value = {
+    environment         = var.environment
+    region              = var.aws_region
+    api_url             = module.api_gateway.invoke_url
+    s3_bucket           = module.storage.s3_bucket_name
+    mongodb_cluster     = module.mongodb_atlas.cluster_name
+    lambda_count        = 5 # auth, users, products, categories, health (authorizer not yet implemented)
+    cloudfront_enabled  = var.enable_cloudfront
+    vpc_peering_enabled = var.enable_mongodb_vpc_peering
+  }
+}

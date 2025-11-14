@@ -1,0 +1,16 @@
+node_modules
+dist
+build
+.next
+coverage
+*.tfstate
+*.tfstate.backup
+.terraform
+.terraform.lock.hcl
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+*.min.js
+*.min.css
+.git
+.husky

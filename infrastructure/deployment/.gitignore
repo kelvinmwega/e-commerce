@@ -1,0 +1,45 @@
+# Terraform files
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+*.backup
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Environment variables
+.env
+.env.*
+*.env
+
+# Lambda deployment packages
+dist/
+build/
+*.zip
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+terraform.log
+
+# Sensitive files
+secrets.auto.tfvars
+*.pem
+*.key
+
+# Backup files
+*backup*

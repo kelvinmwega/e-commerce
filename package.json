@@ -1,0 +1,62 @@
+{
+  "name": "car-parts-ecommerce-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Car Parts E-Commerce Platform - Monorepo (Backend API + Frontend Web App)",
+  "author": "Kelvin Mwega <kmwega@thrivy.co.ke>",
+  "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:backend": "npm run dev -w apps/backend",
+    "dev:frontend": "npm run dev -w apps/frontend",
+    "build": "npm run build --workspaces --if-present",
+    "build:backend": "npm run build -w apps/backend",
+    "build:frontend": "npm run build -w apps/frontend",
+    "test": "npm run test --workspaces --if-present",
+    "test:backend": "npm run test -w apps/backend",
+    "test:frontend": "npm run test -w apps/frontend",
+    "lint": "npm run lint --workspaces --if-present",
+    "lint:fix": "npm run lint -- --fix --workspaces --if-present",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
+    "format:terraform": "terraform fmt -recursive infrastructure/",
+    "type-check": "npm run type-check --workspaces --if-present",
+    "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
+    "clean:cache": "rm -rf node_modules/.cache apps/*/node_modules/.cache packages/*/node_modules/.cache",
+    "deploy:backend": "npm run deploy -w apps/backend",
+    "deploy:frontend": "npm run deploy -w apps/frontend",
+    "deploy:infra": "cd infrastructure && terraform apply",
+    "prepare": "husky install"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^22.10.2",
+    "@typescript-eslint/eslint-plugin": "^8.18.1",
+    "@typescript-eslint/parser": "^8.18.1",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.2.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "keywords": [
+    "monorepo",
+    "e-commerce",
+    "car-parts",
+    "serverless",
+    "aws-lambda",
+    "nextjs",
+    "typescript",
+    "mongodb"
+  ]
+}
