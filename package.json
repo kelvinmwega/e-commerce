@@ -34,7 +34,7 @@
     "deploy:backend": "npm run deploy -w apps/backend",
     "deploy:frontend": "npm run deploy -w apps/frontend",
     "deploy:infra": "cd infrastructure && terraform apply",
-    "prepare": "husky install"
+    "prepare": "node -e \"try { require('husky').install() } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e }\""
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
