@@ -141,11 +141,15 @@ jobs:
 
       - name: Build Lambda Layer
         working-directory: ./apps/backend
-        run: bash scripts/build-layer.sh
+        run: |
+          chmod +x scripts/build-layer.sh
+          bash scripts/build-layer.sh
 
       - name: Build Lambda Functions
         working-directory: ./apps/backend
-        run: bash scripts/build-lambdas.sh
+        run: |
+          chmod +x scripts/build-lambdas.sh
+          bash scripts/build-lambdas.sh
 
       - name: Upload backend build artifacts
         uses: actions/upload-artifact@v4
