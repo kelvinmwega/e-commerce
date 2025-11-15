@@ -1,0 +1,356 @@
+name: Destroy Infrastructure
+
+# MANUAL WORKFLOW - Destroys entire AWS infrastructure for selected environment
+#
+# Required GitHub Secrets:
+#   - AWS_ACCESS_KEY_ID: AWS IAM user access key ID
+#   - AWS_SECRET_ACCESS_KEY: AWS IAM user secret access key
+#   - MONGODB_URI: MongoDB Atlas connection string
+#   - JWT_SECRET: JWT signing secret
+#   - MONGODB_ATLAS_PUBLIC_KEY: MongoDB Atlas API public key
+#   - MONGODB_ATLAS_PRIVATE_KEY: MongoDB Atlas API private key
+#   - MONGODB_ATLAS_PROJECT_ID: MongoDB Atlas project ID
+#
+# Usage:
+#   1. Go to Actions tab in GitHub
+#   2. Select "Destroy Infrastructure" workflow
+#   3. Click "Run workflow"
+#   4. Select environment (test or prod)
+#   5. Type "DESTROY" in confirmation field
+#   6. Click "Run workflow" button
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to destroy (test or prod)'
+        required: true
+        type: choice
+        options:
+          - test
+          - prod
+      confirm_destroy:
+        description: 'Type DESTROY to confirm'
+        required: true
+        type: string
+
+# Prevent concurrent destroy operations
+concurrency:
+  group: destroy-${{ github.event.inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read # Checkout code
+
+env:
+  AWS_REGION: us-east-1
+  TF_VERSION: 1.10.3
+
+jobs:
+  # Destroy AWS infrastructure
+  destroy:
+    name: Destroy ${{ github.event.inputs.environment }}
+    runs-on: ubuntu-latest
+    # Removed environment protection to allow independent runs
+
+    steps:
+      # Validate confirmation
+      - name: Validate confirmation
+        run: |
+          if [ "${{ github.event.inputs.confirm_destroy }}" != "DESTROY" ]; then
+            echo "❌ ERROR: You must type 'DESTROY' (all caps) to proceed"
+            echo "You entered: '${{ github.event.inputs.confirm_destroy }}'"
+            exit 1
+          fi
+          echo "✅ Confirmation validated"
+
+      # Warning banner
+      - name: Destruction warning
+        run: |
+          echo "=========================================="
+          echo "  DESTROYING ${{ github.event.inputs.environment }} INFRASTRUCTURE"
+          echo "=========================================="
+          echo ""
+          echo "This will delete:"
+          echo "  - All Lambda functions"
+          echo "  - API Gateway"
+          echo "  - S3 buckets and contents"
+          echo "  - CloudWatch logs"
+          echo "  - Secrets Manager secrets"
+          echo "  - MongoDB Atlas cluster"
+          echo ""
+          if [ "${{ github.event.inputs.environment }}" == "prod" ]; then
+            echo "⚠️  WARNING: PRODUCTION ENVIRONMENT"
+            echo "⚠️  This will delete production data!"
+            echo ""
+            echo "Waiting 10 seconds to cancel..."
+            sleep 10
+          else
+            echo "Environment: TEST"
+            echo "Proceeding in 5 seconds..."
+            sleep 5
+          fi
+          echo "Starting destruction..."
+
+      # Checkout repository
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Configure AWS credentials using Access Keys
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Setup Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      # Cache Terraform plugins
+      - name: Cache Terraform
+        uses: actions/cache@v4
+        with:
+          path: |
+            deployment/.terraform
+            deployment/.terraform.lock.hcl
+          key: terraform-${{ runner.os }}-${{ hashFiles('deployment/.terraform.lock.hcl') }}
+          restore-keys: terraform-${{ runner.os }}-
+
+      # Create placeholder build artifacts (required for Terraform plan)
+      - name: Create placeholder artifacts
+        run: |
+          echo "Creating placeholder zip files for Terraform validation..."
+          mkdir -p dist/lambdas
+
+          # Create placeholder Lambda function zips
+          FUNCTIONS=("auth" "users" "products" "categories" "health")
+          for func in "${FUNCTIONS[@]}"; do
+            echo "placeholder" > "dist/lambdas/${func}.zip"
+          done
+
+          # Create placeholder layer zip
+          echo "placeholder" > "dist/shared-layer.zip"
+
+          echo "✅ Placeholder artifacts created"
+
+      # Initialize Terraform
+      - name: Terraform Init
+        working-directory: ./deployment
+        run: |
+          echo "Initializing Terraform..."
+          terraform init \
+            -backend-config="key=car-parts-${{ github.event.inputs.environment }}.tfstate"
+
+      # Clean up secrets scheduled for deletion (in case destroy was run before)
+      - name: Clean up pending secret deletions
+        continue-on-error: true
+        run: |
+          echo "Checking for secrets scheduled for deletion..."
+
+          # List of secret names to check
+          SECRETS=(
+            "carparts/${{ github.event.inputs.environment }}/jwt_secret"
+            "carparts/${{ github.event.inputs.environment }}/mongodb_uri"
+          )
+
+          for SECRET_NAME in "${SECRETS[@]}"; do
+            echo ""
+            echo "Checking: $SECRET_NAME"
+
+            # Check if secret exists and is scheduled for deletion
+            if aws secretsmanager describe-secret --secret-id "$SECRET_NAME" --region ${{ env.AWS_REGION }} 2>/dev/null | grep -q "DeletionDate"; then
+              echo "⚠️  Secret is scheduled for deletion - force deleting now..."
+
+              if aws secretsmanager delete-secret \
+                --secret-id "$SECRET_NAME" \
+                --force-delete-without-recovery \
+                --region ${{ env.AWS_REGION }} 2>/dev/null; then
+                echo "✅ Successfully force-deleted: $SECRET_NAME"
+              else
+                echo "❌ Failed to delete: $SECRET_NAME (may already be deleted)"
+              fi
+            else
+              echo "✅ No pending deletion for: $SECRET_NAME"
+            fi
+          done
+
+          echo ""
+          echo "Secret cleanup complete"
+
+      # Force unlock if state is locked from previous operation
+      - name: Check and release state lock
+        working-directory: ./deployment
+        continue-on-error: true
+        env:
+          TF_VAR_environment: ${{ github.event.inputs.environment }}
+          TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
+          TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+          TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+          TF_VAR_mongodb_atlas_project_id: ${{ secrets.MONGODB_ATLAS_PROJECT_ID }}
+        run: |
+          echo "Checking for state locks..."
+
+          # Try to acquire lock with short timeout
+          if ! timeout 5 terraform plan -input=false -lock-timeout=1s \
+            -var-file="environments/${{ github.event.inputs.environment }}.tfvars" \
+            > /tmp/plan_output.txt 2>&1; then
+
+            echo "🔒 State is locked from a previous operation"
+            echo ""
+            cat /tmp/plan_output.txt || true
+            echo ""
+
+            # Extract lock ID from error message
+            LOCK_ID=$(grep -oP 'ID:\s+\K[a-f0-9-]+' /tmp/plan_output.txt | head -1 || echo "")
+
+            if [ -n "$LOCK_ID" ]; then
+              echo "Found lock ID: $LOCK_ID"
+              echo ""
+              echo "⚠️  Attempting to force unlock..."
+
+              # Force unlock (requires confirmation with -force flag)
+              if terraform force-unlock -force "$LOCK_ID"; then
+                echo "✅ Successfully unlocked state"
+              else
+                echo "❌ Failed to unlock state"
+                echo "You may need to manually unlock using:"
+                echo "  cd deployment"
+                echo "  terraform force-unlock $LOCK_ID"
+              fi
+            else
+              echo "❌ Could not extract lock ID from error"
+              echo "Check the output above for lock details"
+            fi
+          else
+            echo "✅ No state lock detected"
+          fi
+
+      # Verify state exists
+      - name: Verify Terraform state
+        working-directory: ./deployment
+        run: |
+          echo "Checking if infrastructure exists..."
+          if ! terraform state list > /dev/null 2>&1; then
+            echo "⚠️  WARNING: No Terraform state found for ${{ github.event.inputs.environment }}"
+            echo "This could mean:"
+            echo "  1. Infrastructure was never deployed"
+            echo "  2. State file is in a different location"
+            echo "  3. Backend configuration is incorrect"
+            echo ""
+            echo "Proceeding anyway - destroy will be a no-op if nothing exists"
+          else
+            echo "✅ Terraform state found"
+            echo ""
+            echo "Resources to destroy:"
+            terraform state list
+          fi
+
+      # Plan destruction
+      - name: Terraform Plan Destroy
+        working-directory: ./deployment
+        env:
+          TF_VAR_environment: ${{ github.event.inputs.environment }}
+          TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
+          TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+          TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+          TF_VAR_mongodb_atlas_project_id: ${{ secrets.MONGODB_ATLAS_PROJECT_ID }}
+        run: |
+          terraform plan -destroy \
+            -var-file="environments/${{ github.event.inputs.environment }}.tfvars"
+
+      # Destroy infrastructure
+      - name: Terraform Destroy
+        id: destroy
+        working-directory: ./deployment
+        env:
+          TF_VAR_environment: ${{ github.event.inputs.environment }}
+          TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
+          TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+          TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+          TF_VAR_mongodb_atlas_project_id: ${{ secrets.MONGODB_ATLAS_PROJECT_ID }}
+        run: |
+          echo "Starting infrastructure destruction..."
+          echo ""
+          terraform destroy \
+            -var-file="environments/${{ github.event.inputs.environment }}.tfvars" \
+            -auto-approve \
+            -no-color
+          echo ""
+          echo "✅ Destruction completed successfully"
+
+      # Show destruction summary
+      - name: Destruction summary
+        if: always()
+        run: |
+          echo "# Destruction Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [ "${{ steps.destroy.outcome }}" == "success" ]; then
+            echo "## ✅ Infrastructure Successfully Destroyed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| **Environment** | \`${{ github.event.inputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Region** | \`${{ env.AWS_REGION }}\` |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Destroyed by** | @${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Workflow run** | [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### 📋 Post-Destruction Checklist" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Verify all Lambda functions deleted in AWS Console" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Check API Gateway endpoints removed" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Verify S3 buckets deleted (may need manual cleanup if not empty)" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Check CloudWatch log groups" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Verify Secrets Manager secrets deleted" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Check MongoDB Atlas cluster status" >> $GITHUB_STEP_SUMMARY
+            echo "- [ ] Look for orphaned ENIs, security groups, or VPC resources" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### 🗑️ Resources Destroyed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "- Lambda functions (auth, users, products, categories, health)" >> $GITHUB_STEP_SUMMARY
+            echo "- Lambda layers (shared utilities)" >> $GITHUB_STEP_SUMMARY
+            echo "- API Gateway REST API" >> $GITHUB_STEP_SUMMARY
+            echo "- S3 buckets (product images, static assets)" >> $GITHUB_STEP_SUMMARY
+            echo "- CloudWatch log groups" >> $GITHUB_STEP_SUMMARY
+            echo "- IAM roles and policies" >> $GITHUB_STEP_SUMMARY
+            echo "- Secrets Manager secrets" >> $GITHUB_STEP_SUMMARY
+            echo "- MongoDB Atlas cluster and peering" >> $GITHUB_STEP_SUMMARY
+            echo ""
+            echo "✅ Infrastructure destroyed successfully"
+          else
+            echo "## ❌ Destruction Failed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| **Environment** | \`${{ github.event.inputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Failed step** | \`${{ steps.destroy.outcome }}\` |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Workflow run** | [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### 🔧 Troubleshooting Steps" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "1. **Check the logs above** for specific error messages" >> $GITHUB_STEP_SUMMARY
+            echo "2. **Verify secrets** are configured correctly in GitHub Settings > Secrets" >> $GITHUB_STEP_SUMMARY
+            echo "3. **Check AWS permissions** - ensure IAM role has destroy permissions" >> $GITHUB_STEP_SUMMARY
+            echo "4. **Review Terraform state** - may have drift from manual changes" >> $GITHUB_STEP_SUMMARY
+            echo "5. **Manual cleanup** - login to AWS Console and delete resources manually" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### 🆘 Manual Cleanup Commands" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+            echo "# If automated destroy fails, run locally:" >> $GITHUB_STEP_SUMMARY
+            echo "cd deployment" >> $GITHUB_STEP_SUMMARY
+            echo "terraform init -backend-config=\"key=car-parts-${{ github.event.inputs.environment }}.tfstate\"" >> $GITHUB_STEP_SUMMARY
+            echo "terraform destroy -var-file=\"environments/${{ github.event.inputs.environment }}.tfvars\"" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo ""
+            echo "❌ Infrastructure destruction failed - manual intervention required"
+            exit 1
+          fi

@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "target": "ES2021",
+    "lib": ["ES2021"],
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "types": ["node"],
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": false,
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@layer/*": ["layers/shared/*"],
+      "@car-parts/shared-types": ["../../packages/shared-types/src"]
+    }
+  },
+  "include": ["src/**/*", "layers/**/*"],
+  "exclude": ["node_modules", "dist", "test", "**/*spec.ts", "coverage"]
+}

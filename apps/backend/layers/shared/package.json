@@ -1,0 +1,33 @@
+{
+  "name": "car-parts-shared-layer",
+  "version": "1.0.0",
+  "description": "Shared utilities for Car Parts Lambda functions",
+  "type": "module",
+  "exports": {
+    "./db-client": "./db-client.js",
+    "./secrets": "./secrets.js",
+    "./s3-utils": "./s3-utils.js",
+    "./http": "./http.js",
+    "./logger": "./logger.js",
+    "./validation": "./validation.js",
+    "./jwt": "./jwt.js",
+    "./bcrypt": "./bcrypt.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.679.0",
+    "@aws-sdk/client-secrets-manager": "^3.679.0",
+    "@aws-sdk/lib-storage": "^3.679.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.10.0",
+    "pino": "^9.5.0",
+    "pino-pretty": "^13.1.2",
+    "sharp": "^0.33.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.2"
+  }
+}

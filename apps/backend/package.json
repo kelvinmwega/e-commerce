@@ -1,0 +1,90 @@
+{
+  "name": "@car-parts/backend",
+  "version": "3.0.0",
+  "description": "Car Parts E-Commerce Backend API with AWS Lambda, TypeScript, and MongoDB",
+  "type": "module",
+  "author": "Kelvin Mwega <kmwega@thrivy.co.ke>",
+  "license": "MIT",
+  "scripts": {
+    "dev": "echo 'Backend runs on AWS Lambda - use terraform for local testing'",
+    "build": "bash scripts/build-all.sh",
+    "build:layer": "bash scripts/build-layer.sh",
+    "build:lambdas": "bash scripts/build-lambdas.sh",
+    "clean": "rm -rf dist node_modules",
+    "format": "prettier --write \"src/**/*.ts\" \"layers/**/*.ts\" \"scripts/**/*.sh\"",
+    "lint": "eslint \"{src,layers}/**/*.ts\" --fix",
+    "type-check": "tsc --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:e2e": "jest --config jest.config.e2e.js",
+    "test:e2e:test": "TEST_ENV=test jest --config jest.config.e2e.js",
+    "test:e2e:prod": "TEST_ENV=prod jest --config jest.config.e2e.js",
+    "test:e2e:watch": "jest --config jest.config.e2e.js --watch",
+    "deploy": "cd ../../infrastructure && terraform apply",
+    "deploy:test": "cd ../../infrastructure && terraform apply -var-file=environments/test.tfvars",
+    "deploy:prod": "cd ../../infrastructure && terraform apply -var-file=environments/prod.tfvars"
+  },
+  "keywords": [
+    "serverless",
+    "aws-lambda",
+    "typescript",
+    "mongodb",
+    "jwt",
+    "rest-api",
+    "e-commerce",
+    "microservices"
+  ],
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.679.0",
+    "@aws-sdk/client-secrets-manager": "^3.679.0",
+    "@aws-sdk/lib-storage": "^3.679.0",
+    "@car-parts/shared-types": "*",
+    "@middy/core": "^5.4.0",
+    "@middy/http-error-handler": "^5.4.0",
+    "@middy/http-json-body-parser": "^5.4.0",
+    "bcrypt": "^5.1.1",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.10.0",
+    "pino": "^9.5.0",
+    "sharp": "^0.33.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.145",
+    "@types/bcrypt": "^5.0.2",
+    "@types/jest": "^29.5.14",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.2",
+    "@types/supertest": "^6.0.3",
+    "@typescript-eslint/eslint-plugin": "^8.18.1",
+    "@typescript-eslint/parser": "^8.18.1",
+    "dotenv": "^17.2.3",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.2.1",
+    "jest": "^29.7.0",
+    "prettier": "^3.4.2",
+    "supertest": "^7.1.4",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.7.2"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "collectCoverageFrom": [
+      "**/*.(t|j)s"
+    ],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
+  }
+}

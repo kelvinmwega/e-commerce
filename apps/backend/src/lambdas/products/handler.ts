@@ -1,0 +1,296 @@
+import {
+  APIGatewayProxyEvent,
+  APIGatewayProxyResult,
+  Context
+} from 'aws-lambda';
+import middy from '@middy/core';
+import httpJsonBodyParser from '@middy/http-json-body-parser';
+import httpErrorHandler from '@middy/http-error-handler';
+import { z } from 'zod';
+import { ObjectId } from 'mongodb';
+
+import { getMongoClient } from '@layer/db-client';
+import {
+  ok,
+  created,
+  badRequest,
+  notFound,
+  unauthorized,
+  serverError
+} from '@layer/http';
+import { createContextLogger } from '@layer/logger';
+import {
+  validateBody,
+  isValidationError,
+  ObjectIdSchema
+} from '@layer/validation';
+import { verifyToken, extractTokenFromHeader } from '@layer/jwt';
+import { processAndUploadImage, deleteFromS3 } from '@layer/s3-utils';
+import { jsonParseErrorHandler } from '@layer/middleware';
+
+// Validation Schemas
+const CreateProductSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().min(1),
+  price: z.number().positive(),
+  category: ObjectIdSchema,
+  quantity: z.number().int().nonnegative(),
+  sold: z.number().int().nonnegative().default(0),
+  shipping: z.boolean().default(false),
+  imageBase64: z.string().optional(),
+  imageUrl: z.string().optional()
+});
+
+const UpdateProductSchema = CreateProductSchema.partial();
+
+type CreateProductInput = z.infer<typeof CreateProductSchema>;
+type UpdateProductInput = z.infer<typeof UpdateProductSchema>;
+
+const baseHandler = async (
+  event: APIGatewayProxyEvent,
+  context: Context
+): Promise<APIGatewayProxyResult> => {
+  const log = createContextLogger(context);
+  const method = event.requestContext.httpMethod;
+  const path = event.path; // Use event.path instead of resourcePath for actual path
+
+  log.info({ method, path }, 'Products request received');
+
+  try {
+    const db = await getMongoClient();
+    const productsCollection = db.collection('products');
+
+    // GET /products (public)
+    if (method === 'GET' && !path.includes('/products/')) {
+      const queryParams = event.queryStringParameters || {};
+      const sortBy = queryParams.sortBy || 'createdAt';
+      const order = queryParams.order === 'asc' ? 1 : -1;
+      const limit = parseInt(queryParams.limit || '10', 10);
+      const skip = parseInt(queryParams.skip || '0', 10);
+
+      const products = await productsCollection
+        .find()
+        .sort({ [sortBy]: order })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+
+      const total = await productsCollection.countDocuments();
+
+      return ok({ products, total, limit, skip });
+    }
+
+    // GET /products/:id (public)
+    if (method === 'GET' && path.includes('/products/')) {
+      const pathParts = path.split('/');
+      const productId = pathParts[pathParts.length - 1];
+
+      if (!ObjectId.isValid(productId)) {
+        return badRequest('Invalid product ID');
+      }
+
+      const product = await productsCollection.findOne({
+        _id: new ObjectId(productId)
+      });
+
+      if (!product) {
+        return notFound('Product not found');
+      }
+
+      return ok(product);
+    }
+
+    // Verify authentication for write operations
+    const authHeader =
+      event.headers?.['authorization'] || event.headers?.['Authorization'];
+    const token = extractTokenFromHeader(authHeader);
+    if (!token) {
+      return unauthorized('No token provided');
+    }
+
+    const payload = await verifyToken(token);
+    if (!payload) {
+      return unauthorized('Invalid or expired token');
+    }
+
+    // POST /products (admin only)
+    if (method === 'POST') {
+      if (payload.role !== '1') {
+        return unauthorized('Admin access required');
+      }
+
+      const body = event.body;
+      const validated = validateBody(
+        CreateProductSchema,
+        body
+      ) as CreateProductInput;
+
+      if (isValidationError(validated)) {
+        return validated;
+      }
+
+      const validatedData = validated;
+      const { imageBase64, category, ...productData } = validatedData;
+
+      // Upload image if provided
+      let imageUrl = '';
+      if (imageBase64) {
+        const uploadResult = await processAndUploadImage(
+          imageBase64,
+          `${productData.name.replace(/\s+/g, '-')}`
+        );
+        imageUrl = uploadResult.url;
+      }
+
+      // Validate category exists
+      const categoryExists = await db.collection('categories').findOne({
+        _id: new ObjectId(category)
+      });
+
+      if (!categoryExists) {
+        return badRequest('Invalid category ID');
+      }
+
+      const result = await productsCollection.insertOne({
+        ...productData,
+        category: new ObjectId(category),
+        imageUrl,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+
+      const product = await productsCollection.findOne({
+        _id: result.insertedId
+      });
+
+      log.info({ productId: result.insertedId }, 'Product created');
+
+      return created(product, 'Product created successfully');
+    }
+
+    // PUT /products/:id (admin only)
+    if (method === 'PUT' && path.includes('/products/')) {
+      if (payload.role !== '1') {
+        return unauthorized('Admin access required');
+      }
+
+      const pathParts = path.split('/');
+      const productId = pathParts[pathParts.length - 1];
+
+      if (!ObjectId.isValid(productId)) {
+        return badRequest('Invalid product ID');
+      }
+
+      const body = event.body;
+      const validated = validateBody(
+        UpdateProductSchema,
+        body
+      ) as UpdateProductInput;
+
+      if (isValidationError(validated)) {
+        return validated;
+      }
+
+      const validatedData = validated;
+      const { imageBase64, category, ...updateData } = validatedData;
+
+      // Type for MongoDB update document
+      const mongoUpdateData: Record<string, unknown> = { ...updateData };
+
+      // Handle image update
+      if (imageBase64) {
+        // Get old product to delete old image
+        const oldProduct = await productsCollection.findOne({
+          _id: new ObjectId(productId)
+        });
+
+        if (oldProduct && oldProduct.imageUrl) {
+          const oldKey = (oldProduct.imageUrl as string).split('.com/')[1];
+          if (oldKey) {
+            await deleteFromS3(oldKey).catch(() => {}); // Don't fail on delete error
+          }
+        }
+
+        const uploadResult = await processAndUploadImage(
+          imageBase64,
+          `${validatedData.name || 'product'}`
+        );
+        mongoUpdateData.imageUrl = uploadResult.url;
+      }
+
+      // Handle category update
+      if (category) {
+        const categoryExists = await db.collection('categories').findOne({
+          _id: new ObjectId(category)
+        });
+
+        if (!categoryExists) {
+          return badRequest('Invalid category ID');
+        }
+
+        mongoUpdateData.category = new ObjectId(category);
+      }
+
+      const result = await productsCollection.findOneAndUpdate(
+        { _id: new ObjectId(productId) },
+        { $set: { ...mongoUpdateData, updatedAt: new Date() } },
+        { returnDocument: 'after' }
+      );
+
+      if (!result) {
+        return notFound('Product not found');
+      }
+
+      log.info({ productId }, 'Product updated');
+
+      return ok(result, 'Product updated successfully');
+    }
+
+    // DELETE /products/:id (admin only)
+    if (method === 'DELETE' && path.includes('/products/')) {
+      if (payload.role !== '1') {
+        return unauthorized('Admin access required');
+      }
+
+      const pathParts = path.split('/');
+      const productId = pathParts[pathParts.length - 1];
+
+      if (!ObjectId.isValid(productId)) {
+        return badRequest('Invalid product ID');
+      }
+
+      // Get product to delete image
+      const product = await productsCollection.findOne({
+        _id: new ObjectId(productId)
+      });
+
+      if (!product) {
+        return notFound('Product not found');
+      }
+
+      // Delete image from S3
+      if (product.imageUrl) {
+        const key = (product.imageUrl as string).split('.com/')[1];
+        if (key) {
+          await deleteFromS3(key).catch(() => {}); // Don't fail on delete error
+        }
+      }
+
+      await productsCollection.deleteOne({ _id: new ObjectId(productId) });
+
+      log.info({ productId }, 'Product deleted');
+
+      return ok({ message: 'Product deleted successfully' });
+    }
+
+    return badRequest('Unsupported route');
+  } catch (error) {
+    log.error({ error }, 'Products handler error');
+    return serverError('An error occurred processing your request');
+  }
+};
+
+export const handler = middy(baseHandler)
+  .use(httpJsonBodyParser({ disableContentTypeError: true }))
+  .use(jsonParseErrorHandler())
+  .use(httpErrorHandler());
