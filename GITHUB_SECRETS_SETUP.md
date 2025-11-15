@@ -20,14 +20,14 @@ Navigate to your GitHub repository → Settings → Secrets and variables → Ac
 
 ### Vercel Secrets (Frontend Deployment)
 
-| Secret Name            | Description                               | How to Get                                                                |
-| ---------------------- | ----------------------------------------- | ------------------------------------------------------------------------- |
-| `VERCEL_TOKEN`         | Vercel API token for deployment           | Vercel Dashboard → Settings → Tokens → Create Token                       |
-| `VERCEL_ORG_ID`        | Vercel organization/team ID               | Run `vercel` locally, check `.vercel/project.json`                        |
-| `VERCEL_PROJECT_ID`    | Vercel project ID                         | Run `vercel` locally, check `.vercel/project.json`                        |
-| `NEXTAUTH_SECRET`      | NextAuth.js secret for session encryption | Generate with: `openssl rand -base64 32`                                  |
-| `NEXTAUTH_URL_PROD`    | Production NextAuth URL                   | `https://your-domain.vercel.app` (or custom domain)                       |
-| `NEXTAUTH_URL_PREVIEW` | Preview/Test NextAuth URL                 | `https://your-preview-domain.vercel.app` (or leave empty for auto-detect) |
+| Secret Name         | Description                               | How to Get                                          | Required? |
+| ------------------- | ----------------------------------------- | --------------------------------------------------- | --------- |
+| `VERCEL_TOKEN`      | Vercel API token for deployment           | Vercel Dashboard → Settings → Tokens → Create Token | ✅ Yes    |
+| `VERCEL_ORG_ID`     | Vercel organization/team ID               | Run `vercel` locally, check `.vercel/project.json`  | ✅ Yes    |
+| `VERCEL_PROJECT_ID` | Vercel project ID                         | Run `vercel` locally, check `.vercel/project.json`  | ✅ Yes    |
+| `NEXTAUTH_SECRET`   | NextAuth.js secret for session encryption | Generate with: `openssl rand -base64 32`            | ✅ Yes    |
+
+**Note:** `NEXTAUTH_URL` is **NOT** required! Vercel automatically detects the deployment URL at runtime for both production and preview deployments.
 
 ## How to Get Vercel Credentials
 
@@ -95,10 +95,20 @@ These are TypeScript/linter warnings in the workflow file and can be safely igno
 
 ### Vercel build fails with "Invalid URL"
 
-This means `NEXT_PUBLIC_API_URL` is not being set correctly. The workflow now automatically uses the deployed backend URL, so ensure:
+This means `NEXT_PUBLIC_API_URL` is not being set correctly. The workflow:
 
-- Backend deployment completes successfully first
-- The backend outputs `api_url` correctly
+1. Waits for backend deployment to complete
+2. Creates a `.env.production.local` file with:
+   - `NEXT_PUBLIC_API_URL` from the deployed backend
+   - `NEXTAUTH_SECRET` from GitHub Secrets
+3. Vercel auto-detects the deployment URL (no `NEXTAUTH_URL` needed!)
+4. Next.js reads the environment file during build
+
+If you see this error, check:
+
+- ✅ Backend deployment completed successfully
+- ✅ The backend outputs `api_url` correctly
+- ✅ GitHub secret `NEXTAUTH_SECRET` is configured (min 32 characters)
 
 ### NextAuth errors in production
 
@@ -126,16 +136,14 @@ If you see NextAuth errors:
 
 ## Environment Variables in Vercel (Optional)
 
-While the workflow now passes environment variables during build, you may also want to configure them in Vercel for runtime access:
+The workflow automatically configures environment variables during deployment, but you can also set them in Vercel Dashboard for local development or override:
 
 1. Go to Vercel Dashboard → Your Project → Settings → Environment Variables
-2. Add:
-   - `NEXT_PUBLIC_API_URL` (production backend URL)
-   - `NEXTAUTH_URL` (your Vercel domain)
-   - `NEXTAUTH_SECRET` (same as GitHub secret)
-3. Choose environment: Production, Preview, or Development
+2. Optionally add:
+   - `NEXT_PUBLIC_API_URL` (backend API URL) - **Not needed, auto-configured from backend deployment**
+   - `NEXTAUTH_SECRET` (session encryption key) - **Recommended for consistency**
 
-This provides a backup if the workflow doesn't pass them correctly.
+**Note:** `NEXTAUTH_URL` is automatically detected by Vercel for all deployments (production and preview). You don't need to configure it manually!
 
 ---
 

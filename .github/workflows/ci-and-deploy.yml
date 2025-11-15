@@ -520,17 +520,29 @@ jobs:
             vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
           fi
 
+      # Create environment file for Next.js build
+      - name: Create Environment File
+        working-directory: ./apps/frontend
+        run: |
+          echo "=========================================="
+          echo "  Creating Build Environment"
+          echo "=========================================="
+          cat > .env.production.local << EOF
+          NEXT_PUBLIC_API_URL=${{ needs.deploy-backend.outputs.api_url }}
+          NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}
+          EOF
+          echo "✅ Environment configured:"
+          echo "  - API URL: ${{ needs.deploy-backend.outputs.api_url }}"
+          echo "  - Auth Secret: [CONFIGURED]"
+          echo "  - Vercel URL: [AUTO-DETECT]"
+          echo "=========================================="
+
       # Build project artifacts
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
-          NEXTAUTH_URL:
-            ${{ steps.set-env.outputs.environment == 'production' && secrets.NEXTAUTH_URL_PROD ||
-            (secrets.NEXTAUTH_URL_PREVIEW || '') }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
         run:
           vercel build ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }}
           --token=${{ secrets.VERCEL_TOKEN }}
@@ -543,18 +555,30 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
+          echo "=========================================="
+          echo "  Deploying to Vercel"
+          echo "=========================================="
+
           if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
+            echo "Environment: Production"
             URL=$(vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }})
           else
+            echo "Environment: Preview"
             URL=$(vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }})
           fi
 
           echo "url=${URL}" >> $GITHUB_OUTPUT
           echo ""
           echo "=========================================="
-          echo "  Deployment Complete"
+          echo "  ✅ Deployment Successful!"
           echo "=========================================="
-          echo "URL: ${URL}"
+          echo ""
+          echo "🌐 Frontend URL: ${URL}"
+          echo "🔗 API URL: ${{ needs.deploy-backend.outputs.api_url }}"
+          echo ""
+          echo "NextAuth will auto-detect the deployment URL"
+          echo "No manual NEXTAUTH_URL configuration needed!"
+          echo ""
           echo "=========================================="
 
       # Deployment summary
@@ -563,9 +587,23 @@ jobs:
         run: |
           echo "## 🌐 Frontend Deployed to ${{ steps.set-env.outputs.environment }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🚀 Deployment URLs" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | URL |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-----|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Frontend** | [${{ steps.deploy.outputs.url }}](${{ steps.deploy.outputs.url }}) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Backend API** | ${{ needs.deploy-backend.outputs.api_url }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📋 Deployment Details" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| **Environment** | \`${{ steps.set-env.outputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Branch** | \`${{ github.ref_name }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Commit** | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **URL** | [${{ steps.deploy.outputs.url }}](${{ steps.deploy.outputs.url }}) |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### ℹ️ Configuration" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ NextAuth URL: Auto-detected by Vercel" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ API URL: Configured from backend deployment" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Auth Secret: Configured from GitHub Secrets" >> $GITHUB_STEP_SUMMARY
