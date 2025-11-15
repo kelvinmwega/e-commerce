@@ -528,6 +528,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+          NEXTAUTH_URL: http://localhost:3000
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"
@@ -535,7 +536,7 @@ jobs:
           echo "✅ Build Environment:"
           echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
           echo "  - Auth Secret: [CONFIGURED]"
-          echo "  - Auth URL: Auto-detected by NextAuth from request headers"
+          echo "  - Auth URL: Build-time placeholder (runtime will use Vercel URL)"
           echo "=========================================="
 
           vercel build \
