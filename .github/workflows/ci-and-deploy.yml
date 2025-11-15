@@ -140,11 +140,11 @@ jobs:
         run: npm run type-check
 
       - name: Build Lambda Layer
-        working-directory: ./infrastructure/deployment
+        working-directory: ./apps/backend
         run: bash ./scripts/build-layer.sh
 
       - name: Build Lambda Functions
-        working-directory: ./infrastructure/deployment
+        working-directory: ./apps/backend
         run: bash ./scripts/build-lambdas.sh
 
       - name: Upload backend build artifacts
