@@ -34,7 +34,7 @@
     "deploy:backend": "npm run deploy -w apps/backend",
     "deploy:frontend": "npm run deploy -w apps/frontend",
     "deploy:infra": "cd infrastructure && terraform apply",
-    "prepare": "husky install"
+    "prepare": "node -e \"if (process.env.CI !== 'true') require('child_process').execSync('husky install', {stdio: 'inherit'})\""
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
