@@ -227,7 +227,7 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
           NEXTAUTH_URL: http://localhost:3000
-          NEXTAUTH_SECRET: test-secret-for-ci
+          NEXTAUTH_SECRET: [REDACTED-ROTATED]
         run: npm run build
 
   # Summary job

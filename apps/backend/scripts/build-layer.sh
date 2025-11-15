@@ -75,7 +75,7 @@ for module in "${MODULES[@]}"; do
     --outfile="dist/layers/nodejs/node_modules/@layer/$module/index.js" \
     --external:@aws-sdk/* \
     --external:mongodb \
-    --external:bcryptjs \
+    --external:bcrypt \
     --external:jsonwebtoken \
     --external:sharp \
     --external:pino \
