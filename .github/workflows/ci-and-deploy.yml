@@ -577,44 +577,6 @@ jobs:
           echo ""
           echo "=========================================="
 
-      # Configure NEXTAUTH_URL in Vercel
-      - name: Set NEXTAUTH_URL in Vercel
-        working-directory: ./apps/frontend
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          echo "=========================================="
-          echo "  Configuring NEXTAUTH_URL"
-          echo "=========================================="
-
-          DEPLOYMENT_URL="${{ steps.deploy.outputs.url }}"
-
-          if [ -z "$DEPLOYMENT_URL" ]; then
-            echo "⚠️  Deployment URL not found, skipping NEXTAUTH_URL configuration"
-            exit 0
-          fi
-
-          # Remove https:// prefix if present
-          CLEAN_URL=$(echo "$DEPLOYMENT_URL" | sed 's|https://||')
-          NEXTAUTH_URL="https://${CLEAN_URL}"
-
-          echo "Setting NEXTAUTH_URL to: ${NEXTAUTH_URL}"
-
-          # Set environment variable in Vercel for the appropriate environment
-          if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
-            echo "Configuring for production environment..."
-            vercel env rm NEXTAUTH_URL production --token=${{ secrets.VERCEL_TOKEN }} --yes 2>/dev/null || true
-            echo "${NEXTAUTH_URL}" | vercel env add NEXTAUTH_URL production --token=${{ secrets.VERCEL_TOKEN }} --yes
-          else
-            echo "Configuring for preview environment..."
-            vercel env rm NEXTAUTH_URL preview --token=${{ secrets.VERCEL_TOKEN }} --yes 2>/dev/null || true
-            echo "${NEXTAUTH_URL}" | vercel env add NEXTAUTH_URL preview --token=${{ secrets.VERCEL_TOKEN }} --yes
-          fi
-
-          echo "✅ NEXTAUTH_URL configured successfully"
-          echo "=========================================="
-
       # Deployment summary
       - name: Frontend Deployment Summary
         if: always()
@@ -638,6 +600,5 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ℹ️ Configuration" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ NextAuth URL: Configured as \`${{ steps.deploy.outputs.url }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ API URL: Configured from backend deployment" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Auth Secret: Configured from GitHub Secrets" >> $GITHUB_STEP_SUMMARY
