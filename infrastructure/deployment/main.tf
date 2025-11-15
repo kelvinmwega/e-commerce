@@ -157,10 +157,10 @@ module "storage" {
 # =============================================================================
 
 resource "aws_lambda_layer_version" "shared" {
-  filename            = "${path.module}/../dist/shared-layer.zip"
+  filename            = "${path.module}/../../apps/backend/dist/shared-layer.zip"
   layer_name          = "${local.project_name}-shared-${var.environment}"
   compatible_runtimes = [var.lambda_runtime]
-  source_code_hash    = filebase64sha256("${path.module}/../dist/shared-layer.zip")
+  source_code_hash    = filebase64sha256("${path.module}/../../apps/backend/dist/shared-layer.zip")
 
   description = "Shared dependencies: DB client, HTTP utils, logger, validation, JWT, S3 utils"
 }
@@ -181,7 +181,7 @@ resource "aws_lambda_layer_version" "shared" {
 #   timeout       = 5
 #
 #   # Built by GitHub Actions workflow
-#   source_path = "${path.module}/../dist/lambdas/authorizer.zip"
+#   source_path = "${path.module}/../../apps/backend/dist/lambdas/authorizer.zip"
 #
 #   environment_variables = {
 #     NODE_ENV       = var.environment
@@ -234,7 +234,7 @@ module "lambda_functions" {
   timeout       = each.value.timeout
 
   # Built by GitHub Actions workflow
-  source_path = "${path.module}/../dist/lambdas/${each.value.name}.zip"
+  source_path = "${path.module}/../../apps/backend/dist/lambdas/${each.value.name}.zip"
 
   # Environment variables
   environment_variables = merge(
