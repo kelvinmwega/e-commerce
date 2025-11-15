@@ -333,12 +333,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            infrastructure/.terraform
-            infrastructure/.terraform.lock.hcl
+            infrastructure/deployment/.terraform
+            infrastructure/deployment/.terraform.lock.hcl
             ~/.terraform.d/plugin-cache
           key:
             terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{
-            hashFiles('infrastructure/**/.terraform.lock.hcl') }}
+            hashFiles('infrastructure/deployment/.terraform.lock.hcl') }}
           restore-keys: |
             terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-
 
@@ -350,18 +350,18 @@ jobs:
 
       # Initialize Terraform
       - name: Terraform Init
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           terraform init -upgrade=false -reconfigure -backend-config="key=car-parts-${{ steps.set-env.outputs.environment }}.tfstate"
 
       # Validate Terraform configuration
       - name: Terraform Validate
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: terraform validate
 
       # Plan Terraform changes
       - name: Terraform Plan
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ steps.set-env.outputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
@@ -375,7 +375,7 @@ jobs:
 
       # Apply Terraform changes
       - name: Terraform Apply
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ steps.set-env.outputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
@@ -391,7 +391,7 @@ jobs:
       # Get deployment outputs
       - name: Get Terraform Outputs
         id: outputs
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
           echo "api_url=${API_URL}" >> $GITHUB_OUTPUT
