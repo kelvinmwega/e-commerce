@@ -529,7 +529,7 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
           NEXTAUTH_URL:
             ${{ steps.set-env.outputs.environment == 'production' && secrets.NEXTAUTH_URL_PROD ||
-            secrets.NEXTAUTH_URL_PREVIEW }}
+            (secrets.NEXTAUTH_URL_PREVIEW || '') }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
         run:
           vercel build ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }}
