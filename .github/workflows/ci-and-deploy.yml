@@ -528,7 +528,6 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-          NEXTAUTH_URL: https://placeholder.vercel.app
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"
@@ -536,7 +535,7 @@ jobs:
           echo "✅ Build Environment:"
           echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
           echo "  - Auth Secret: [CONFIGURED]"
-          echo "  - Auth URL: ${NEXTAUTH_URL} (placeholder, will auto-detect at runtime)"
+          echo "  - Auth URL: Auto-detected by NextAuth from request headers"
           echo "=========================================="
 
           vercel build \
@@ -572,8 +571,7 @@ jobs:
           echo "🌐 Frontend URL: ${URL}"
           echo "🔗 API URL: ${{ needs.deploy-backend.outputs.api_url }}"
           echo ""
-          echo "NextAuth will auto-detect the deployment URL"
-          echo "No manual NEXTAUTH_URL configuration needed!"
+          echo "NextAuth will auto-detect the deployment URL from request headers"
           echo ""
           echo "=========================================="
 
@@ -600,6 +598,6 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ℹ️ Configuration" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ NextAuth URL: Auto-detected by Vercel" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ NextAuth URL: Auto-detected from request headers" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ API URL: Configured from backend deployment" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Auth Secret: Configured from GitHub Secrets" >> $GITHUB_STEP_SUMMARY
