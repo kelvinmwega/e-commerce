@@ -520,32 +520,27 @@ jobs:
             vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
           fi
 
-      # Create environment file for Next.js build
-      - name: Create Environment File
-        working-directory: ./apps/frontend
-        run: |
-          echo "=========================================="
-          echo "  Creating Build Environment"
-          echo "=========================================="
-          cat > .env.production.local << EOF
-          NEXT_PUBLIC_API_URL=${{ needs.deploy-backend.outputs.api_url }}
-          NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}
-          EOF
-          echo "✅ Environment configured:"
-          echo "  - API URL: ${{ needs.deploy-backend.outputs.api_url }}"
-          echo "  - Auth Secret: [CONFIGURED]"
-          echo "  - Vercel URL: [AUTO-DETECT]"
-          echo "=========================================="
-
-      # Build project artifacts
+      # Build project artifacts with environment variables
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run:
-          vercel build ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }}
-          --token=${{ secrets.VERCEL_TOKEN }}
+        run: |
+          echo "=========================================="
+          echo "  Building with Vercel CLI"
+          echo "=========================================="
+          echo "✅ Build Environment:"
+          echo "  - API URL: ${{ needs.deploy-backend.outputs.api_url }}"
+          echo "  - Auth Secret: [CONFIGURED]"
+          echo "  - Vercel URL: [AUTO-DETECT]"
+          echo "=========================================="
+
+          vercel build \
+            ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }} \
+            --build-env NEXT_PUBLIC_API_URL=${{ needs.deploy-backend.outputs.api_url }} \
+            --build-env NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }} \
+            --token=${{ secrets.VERCEL_TOKEN }}
 
       # Deploy to Vercel
       - name: Deploy to Vercel

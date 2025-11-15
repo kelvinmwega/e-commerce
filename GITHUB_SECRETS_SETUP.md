@@ -98,17 +98,18 @@ These are TypeScript/linter warnings in the workflow file and can be safely igno
 This means `NEXT_PUBLIC_API_URL` is not being set correctly. The workflow:
 
 1. Waits for backend deployment to complete
-2. Creates a `.env.production.local` file with:
+2. Passes environment variables to `vercel build` using `--build-env` flags:
    - `NEXT_PUBLIC_API_URL` from the deployed backend
    - `NEXTAUTH_SECRET` from GitHub Secrets
 3. Vercel auto-detects the deployment URL (no `NEXTAUTH_URL` needed!)
-4. Next.js reads the environment file during build
+4. Next.js uses the build environment variables during the build process
 
 If you see this error, check:
 
 - ✅ Backend deployment completed successfully
 - ✅ The backend outputs `api_url` correctly
 - ✅ GitHub secret `NEXTAUTH_SECRET` is configured (min 32 characters)
+- ✅ The `vercel build` command includes `--build-env` flags in the workflow
 
 ### NextAuth errors in production
 
@@ -136,14 +137,18 @@ If you see NextAuth errors:
 
 ## Environment Variables in Vercel (Optional)
 
-The workflow automatically configures environment variables during deployment, but you can also set them in Vercel Dashboard for local development or override:
+The workflow automatically passes environment variables to the build using `--build-env` flags. You **don't need** to configure them in the Vercel Dashboard for deployments, but you can optionally set them for:
 
-1. Go to Vercel Dashboard → Your Project → Settings → Environment Variables
+1. **Local Development**: Go to Vercel Dashboard → Your Project → Settings → Environment Variables
 2. Optionally add:
-   - `NEXT_PUBLIC_API_URL` (backend API URL) - **Not needed, auto-configured from backend deployment**
-   - `NEXTAUTH_SECRET` (session encryption key) - **Recommended for consistency**
+   - `NEXT_PUBLIC_API_URL` (backend API URL) - **Only needed for local dev**
+   - `NEXTAUTH_SECRET` (session encryption key) - **Only needed for local dev**
 
-**Note:** `NEXTAUTH_URL` is automatically detected by Vercel for all deployments (production and preview). You don't need to configure it manually!
+**Important Notes:**
+
+- ✅ CI/CD deployments use `--build-env` flags (no Vercel Dashboard configuration needed)
+- ✅ `NEXTAUTH_URL` is automatically detected by Vercel for all deployments
+- ✅ The workflow passes all required variables during the build step
 
 ---
 
