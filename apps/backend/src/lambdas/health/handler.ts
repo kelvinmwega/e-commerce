@@ -11,7 +11,7 @@ import { ok } from '@layer/http';
 import { createContextLogger } from '@layer/logger';
 
 const baseHandler = async (
-  event: APIGatewayProxyEvent,
+  _event: APIGatewayProxyEvent,
   context: Context
 ): Promise<APIGatewayProxyResult> => {
   const log = createContextLogger(context);
