@@ -33,7 +33,14 @@ const serverSchema = z.object({
     .string()
     .min(32, 'NEXTAUTH_SECRET must be at least 32 characters')
     .optional(),
-  NEXTAUTH_URL: z.string().optional()
+  NEXTAUTH_URL: z
+    .union([z.string().url(), z.literal(''), z.undefined()])
+    .optional()
+    .transform(val => {
+      // Allow empty string or undefined (Vercel will auto-detect)
+      if (!val || val === '') return undefined;
+      return val;
+    })
 });
 
 /**
