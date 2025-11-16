@@ -511,6 +511,34 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
+      # Link Vercel project (retrieve project settings only, no env vars)
+      # This creates .vercel/project.json needed for vercel build
+      - name: Link Vercel Project
+        working-directory: ./apps/frontend
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          echo "=========================================="
+          echo "  Linking Vercel Project"
+          echo "=========================================="
+
+          # Create .vercel directory
+          mkdir -p .vercel
+
+          # Create project.json with org and project IDs
+          cat > .vercel/project.json << EOF
+          {
+            "orgId": "${{ secrets.VERCEL_ORG_ID }}",
+            "projectId": "${{ secrets.VERCEL_PROJECT_ID }}"
+          }
+          EOF
+
+          echo "✅ Vercel project linked"
+          echo "  - Org ID: ${{ secrets.VERCEL_ORG_ID }}"
+          echo "  - Project ID: ${{ secrets.VERCEL_PROJECT_ID }}"
+          echo "=========================================="
+
       # Build project artifacts
       # IMPORTANT:
       # - All environment variables passed directly via env: block
