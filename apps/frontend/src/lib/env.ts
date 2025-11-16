@@ -31,16 +31,20 @@ const serverSchema = z.object({
     .default('development'),
   NEXTAUTH_SECRET: z
     .string()
-    .min(32, 'NEXTAUTH_SECRET must be at least 32 characters')
-    .optional(),
+    .min(32, 'NEXTAUTH_SECRET must be at least 32 characters for security')
+    .describe('Secret for encrypting JWT tokens and session cookies'),
   NEXTAUTH_URL: z
     .union([z.string().url(), z.literal(''), z.undefined()])
     .optional()
     .transform(val => {
-      // Allow empty string or undefined (Vercel will auto-detect)
+      // Allow empty string or undefined (NextAuth will auto-detect in production)
+      // Recommended: Leave unset for Vercel deployments
       if (!val || val === '') return undefined;
       return val;
     })
+    .describe(
+      'Base URL of your Next.js app (optional - auto-detected on Vercel)'
+    )
 });
 
 /**
@@ -69,6 +73,16 @@ function validateEnv() {
   if (!serverEnv.success) {
     console.error('❌ Invalid server environment variables:');
     console.error(serverEnv.error.flatten().fieldErrors);
+
+    // Provide helpful error message for missing NEXTAUTH_SECRET
+    if (serverEnv.error.flatten().fieldErrors.NEXTAUTH_SECRET) {
+      console.error('\n💡 Tip: Generate a secure NEXTAUTH_SECRET with:');
+      console.error('   openssl rand -base64 32\n');
+      console.error(
+        '   Then set it in your .env.local file or Vercel project settings.\n'
+      );
+    }
+
     throw new Error('Invalid server environment variables');
   }
 
@@ -119,6 +133,11 @@ export function logEnvInfo() {
     console.log('🌍 Environment Configuration:');
     console.log(`  - Mode: ${ENV.SERVER.NODE_ENV}`);
     console.log(`  - API URL: ${ENV.NEXT_PUBLIC_API_URL}`);
-    console.log(`  - NextAuth configured: ${!!ENV.SERVER.NEXTAUTH_SECRET}`);
+    console.log(
+      `  - NextAuth Secret: ${ENV.SERVER.NEXTAUTH_SECRET ? '✅ Configured' : '❌ Missing'}`
+    );
+    console.log(
+      `  - NextAuth URL: ${ENV.SERVER.NEXTAUTH_URL || '(auto-detected)'}`
+    );
   }
 }

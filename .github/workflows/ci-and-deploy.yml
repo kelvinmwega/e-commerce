@@ -225,9 +225,11 @@ jobs:
       - name: Build frontend
         working-directory: ./apps/frontend
         env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          NEXTAUTH_URL: http://localhost:3000
-          NEXTAUTH_SECRET: [REDACTED-ROTATED]
+          # Build-time environment variables (for CI testing only)
+          NEXT_PUBLIC_API_URL: http://localhost:8000/api
+          # NEXTAUTH_URL: Not set - will be auto-detected by NextAuth in production
+          # NEXTAUTH_SECRET: Set minimal value for build validation
+          NEXTAUTH_SECRET: build-time-secret-for-ci-validation-only-min-32-chars
         run: npm run build
 
   # Summary job
@@ -507,41 +509,57 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
-      # Pull Vercel environment information
+      # Pull Vercel environment information (downloads env vars from Vercel project)
       - name: Pull Vercel Environment Information
         working-directory: ./apps/frontend
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
+          echo "=========================================="
+          echo "  Pulling Vercel Environment"
+          echo "=========================================="
+          echo "Environment: ${{ steps.set-env.outputs.environment }}"
+          echo ""
+
           if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
             vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
           else
             vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
           fi
 
-      # Build project artifacts with environment variables
+          echo "✅ Environment variables pulled from Vercel"
+          echo "=========================================="
+
+      # Build project artifacts
+      # IMPORTANT: We only override NEXT_PUBLIC_API_URL to use the backend deployed in this workflow.
+      # NEXTAUTH_SECRET and NEXTAUTH_URL are pulled from Vercel project settings.
+      # DO NOT set NEXTAUTH_URL here - it will be auto-detected by NextAuth at runtime.
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # Override API URL to use the backend deployed in this workflow
           NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-          NEXTAUTH_URL: https://e-commerce-frontend-sandy-sigma.vercel.app
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"
           echo "=========================================="
-          echo "✅ Build Environment:"
+          echo "✅ Build Configuration:"
           echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
-          echo "  - Auth Secret: [CONFIGURED]"
-          echo "  - Auth URL: ${NEXTAUTH_URL}"
+          echo "  - NEXTAUTH_SECRET: (from Vercel project)"
+          echo "  - NEXTAUTH_URL: (auto-detected at runtime)"
           echo "=========================================="
+          echo ""
 
           vercel build \
             ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }} \
             --token=${{ secrets.VERCEL_TOKEN }}
+
+          echo ""
+          echo "✅ Build completed successfully"
+          echo "=========================================="
 
       # Deploy to Vercel
       - name: Deploy to Vercel
