@@ -536,7 +536,7 @@ jobs:
           echo "✅ Build Environment:"
           echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
           echo "  - Auth Secret: [CONFIGURED]"
-          echo "  - Auth URL: Placeholder for build (runtime auto-detects from Vercel headers)"
+          echo "  - Auth URL: ${NEXTAUTH_URL}"
           echo "=========================================="
 
           vercel build \
