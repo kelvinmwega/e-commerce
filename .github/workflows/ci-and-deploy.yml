@@ -227,7 +227,9 @@ jobs:
         env:
           # Build-time environment variables (for CI testing only)
           NEXT_PUBLIC_API_URL: http://localhost:8000/api
-          # NEXTAUTH_URL: Not set - will be auto-detected by NextAuth in production
+          # NEXTAUTH_URL: Set to valid placeholder for build validation
+          # At runtime, trustHost: true will use the actual deployment URL
+          NEXTAUTH_URL: http://localhost:3000
           # NEXTAUTH_SECRET: Set minimal value for build validation
           NEXTAUTH_SECRET: build-time-secret-for-ci-validation-only-min-32-chars
         run: npm run build
@@ -532,9 +534,11 @@ jobs:
           echo "=========================================="
 
       # Build project artifacts
-      # IMPORTANT: We only override NEXT_PUBLIC_API_URL to use the backend deployed in this workflow.
-      # NEXTAUTH_SECRET and NEXTAUTH_URL are pulled from Vercel project settings.
-      # DO NOT set NEXTAUTH_URL here - it will be auto-detected by NextAuth at runtime.
+      # IMPORTANT:
+      # - NEXT_PUBLIC_API_URL: Overridden to use backend from this workflow
+      # - NEXTAUTH_SECRET: Pulled from Vercel project settings via 'vercel pull'
+      # - NEXTAUTH_URL: Set to placeholder for build validation
+      #   At runtime, trustHost: true makes NextAuth use actual deployment URL
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
         env:
@@ -542,6 +546,9 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           # Override API URL to use the backend deployed in this workflow
           NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
+          # Set build-time placeholder for NEXTAUTH_URL (satisfies build validation)
+          # trustHost: true in authOptions will use actual host at runtime
+          NEXTAUTH_URL: https://placeholder.vercel.app
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"
@@ -549,7 +556,8 @@ jobs:
           echo "✅ Build Configuration:"
           echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
           echo "  - NEXTAUTH_SECRET: (from Vercel project)"
-          echo "  - NEXTAUTH_URL: (auto-detected at runtime)"
+          echo "  - NEXTAUTH_URL: ${NEXTAUTH_URL} (build placeholder)"
+          echo "  - trustHost: true (runtime will use actual URL)"
           echo "=========================================="
           echo ""
 

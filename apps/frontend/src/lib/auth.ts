@@ -68,4 +68,22 @@ export const authOptions: NextAuthOptions = {
     maxAge: 30 * 24 * 60 * 60 // 30 days
   },
   secret: process.env.NEXTAUTH_SECRET
+  /**
+   * NextAuth v4 automatically detects Vercel deployments
+   *
+   * When deployed to Vercel, NextAuth v4 automatically:
+   * - Detects the deployment environment using Vercel System Environment Variables
+   * - Uses the actual deployment URL from the request host header
+   * - Handles both production (custom domains/vercel.app) and preview deployments
+   *
+   * Requirements:
+   * 1. Enable "Automatically expose System Environment Variables" in Vercel Project Settings
+   * 2. Set NEXTAUTH_URL to a placeholder during build (for static generation validation)
+   * 3. At runtime, NextAuth will use the actual deployment URL
+   *
+   * Note: The `trustHost` option is available in NextAuth v5 (Auth.js), but not in v4.
+   * In v4, this behavior is automatic when deployed to Vercel.
+   *
+   * @see https://next-auth.js.org/deployment
+   */
 };

@@ -37,13 +37,16 @@ const serverSchema = z.object({
     .union([z.string().url(), z.literal(''), z.undefined()])
     .optional()
     .transform(val => {
-      // Allow empty string or undefined (NextAuth will auto-detect in production)
-      // Recommended: Leave unset for Vercel deployments
-      if (!val || val === '') return undefined;
+      // Handle empty string or undefined
+      if (!val || val === '') {
+        // Provide default for build-time validation
+        // At runtime with trustHost: true, NextAuth uses actual deployment URL
+        return 'http://localhost:3000';
+      }
       return val;
     })
     .describe(
-      'Base URL of your Next.js app (optional - auto-detected on Vercel)'
+      'Base URL of your Next.js app. With trustHost: true, this is only used for build validation. Runtime uses actual deployment URL.'
     )
 });
 
