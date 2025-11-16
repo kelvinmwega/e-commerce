@@ -540,48 +540,60 @@ jobs:
           ls -la .env* 2>/dev/null || echo "No .env files found"
           echo "=========================================="
 
-      # Override NEXT_PUBLIC_API_URL in .env files
+      # Override NEXT_PUBLIC_API_URL for build
       # IMPORTANT: vercel pull creates .env files with values from Vercel Dashboard
       # We need to override NEXT_PUBLIC_API_URL to use our deployed backend
-      # Using .env.local which is loaded in ALL environments (production & preview)
+      # Strategy: Create .env.production.local (highest precedence for production builds)
       - name: Override NEXT_PUBLIC_API_URL
         working-directory: ./apps/frontend
         run: |
           echo "=========================================="
-          echo "  Overriding NEXT_PUBLIC_API_URL"
+          echo "  Setting NEXT_PUBLIC_API_URL for Build"
           echo "=========================================="
 
           API_URL="${{ needs.deploy-backend.outputs.api_url }}"
+          ENV_TYPE="${{ steps.set-env.outputs.environment }}"
+
           echo "Backend API URL: ${API_URL}"
-
-          # Remove any existing .env.local to start fresh
-          rm -f .env.local
-
-          # Create .env.local with our API URL
-          # .env.local is loaded in ALL environments and has high precedence
-          echo "NEXT_PUBLIC_API_URL=${API_URL}" > .env.local
-          echo "NEXTAUTH_URL=https://placeholder.vercel.app" >> .env.local
-
+          echo "Environment: ${ENV_TYPE}"
           echo ""
-          echo "✅ Created .env.local:"
-          cat .env.local
+
+          # Remove any existing env files that might conflict
+          rm -f .env.local .env.production.local .env.preview.local
+
+          # Create environment-specific .env file (highest precedence)
+          # For production builds: .env.production.local
+          # For preview builds: .env.local (works for all environments)
+          if [ "$ENV_TYPE" == "production" ]; then
+            ENV_FILE=".env.production.local"
+          else
+            ENV_FILE=".env.local"
+          fi
+
+          echo "NEXT_PUBLIC_API_URL=${API_URL}" > "$ENV_FILE"
+          echo "NEXTAUTH_URL=https://placeholder.vercel.app" >> "$ENV_FILE"
+
+          echo "✅ Created ${ENV_FILE}:"
+          cat "$ENV_FILE"
 
           echo ""
           echo "📄 All .env files in directory:"
           ls -la .env* 2>/dev/null || echo "No other .env files"
 
           echo ""
-          echo "🔍 Verifying NEXT_PUBLIC_API_URL will be used:"
-          # Check what value would be used (last one wins)
-          grep -h "NEXT_PUBLIC_API_URL" .env* 2>/dev/null || echo "Not found in any .env file"
+          echo "🔍 NEXT_PUBLIC_API_URL sources (Next.js precedence order):"
+          echo "  1. Shell environment: $(printenv NEXT_PUBLIC_API_URL || echo 'not set')"
+          echo "  2. ${ENV_FILE}: $(grep NEXT_PUBLIC_API_URL "$ENV_FILE" 2>/dev/null || echo 'not found')"
+          grep -h "NEXT_PUBLIC_API_URL" .env.production .env 2>/dev/null | head -2 | nl -v 3 || true
 
+          echo ""
           echo "=========================================="
 
       # Build project artifacts
       # IMPORTANT:
-      # - NEXT_PUBLIC_API_URL: Explicitly passed via --build-env flag
+      # - NEXT_PUBLIC_API_URL: Set in .env.production.local (created in previous step)
       # - NEXTAUTH_SECRET: Pulled from Vercel project settings via 'vercel pull'
-      # - NEXTAUTH_URL: Passed via --build-env for build validation
+      # - NEXTAUTH_URL: Set in .env.production.local for build validation
       #   At runtime, NextAuth v4 auto-detects deployment URL on Vercel
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
@@ -594,10 +606,12 @@ jobs:
           echo "=========================================="
 
           API_URL="${{ needs.deploy-backend.outputs.api_url }}"
+          ENV_TYPE="${{ steps.set-env.outputs.environment }}"
 
           echo "✅ Build Configuration:"
+          echo "  - Environment: ${ENV_TYPE}"
           echo "  - API URL: ${API_URL}"
-          echo "  - Method: Explicit --build-env flag (highest precedence)"
+          echo "  - Method: .env file (Next.js auto-loads)"
           echo "  - NEXTAUTH_SECRET: (from Vercel project)"
           echo "  - NEXTAUTH_URL: https://placeholder.vercel.app (build placeholder)"
           echo "  - Runtime: NextAuth v4 auto-detects actual URL on Vercel"
@@ -610,12 +624,24 @@ jobs:
             exit 1
           fi
 
-          echo "🔍 NEXT_PUBLIC_API_URL confirmed: ${API_URL}"
+          # Verify the .env file exists
+          if [ "$ENV_TYPE" == "production" ]; then
+            ENV_FILE=".env.production.local"
+          else
+            ENV_FILE=".env.local"
+          fi
+
+          if [ ! -f "$ENV_FILE" ]; then
+            echo "❌ ERROR: ${ENV_FILE} not found!"
+            exit 1
+          fi
+
+          echo "🔍 Environment file verified: ${ENV_FILE}"
+          echo "🔍 NEXT_PUBLIC_API_URL in file: $(grep NEXT_PUBLIC_API_URL "$ENV_FILE")"
           echo ""
 
+          # Run Vercel build - Next.js will automatically load .env files
           vercel build \
-            --build-env NEXT_PUBLIC_API_URL="${API_URL}" \
-            --build-env NEXTAUTH_URL="https://placeholder.vercel.app" \
             ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }} \
             --token=${{ secrets.VERCEL_TOKEN }}
 
