@@ -527,8 +527,8 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
-          NEXTAUTH_SECRET: e-commerce-frontend-sandy-sigma.vercel.app
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
+          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+          NEXTAUTH_URL: https://e-commerce-frontend-sandy-sigma.vercel.app
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"

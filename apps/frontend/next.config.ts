@@ -13,8 +13,8 @@ const nextConfig: NextConfig = {
       // AWS production API
       {
         protocol: 'https',
-        hostname: 'idz6jqdqq6.execute-api.us-east-1.amazonaws.com',
-        pathname: '/prod/**'
+        hostname: 'hjddumznnd.execute-api.us-east-1.amazonaws.com',
+        pathname: '/test/**'
       }
     ]
   },
