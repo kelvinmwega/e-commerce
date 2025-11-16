@@ -579,41 +579,43 @@ jobs:
 
       # Build project artifacts
       # IMPORTANT:
-      # - NEXT_PUBLIC_API_URL: Set in .env.local AND exported to shell environment
+      # - NEXT_PUBLIC_API_URL: Explicitly passed via --build-env flag
       # - NEXTAUTH_SECRET: Pulled from Vercel project settings via 'vercel pull'
-      # - NEXTAUTH_URL: Set in .env.local for build validation
+      # - NEXTAUTH_URL: Passed via --build-env for build validation
       #   At runtime, NextAuth v4 auto-detects deployment URL on Vercel
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          # Export NEXT_PUBLIC vars to shell environment (highest precedence)
-          NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
-          NEXTAUTH_URL: https://placeholder.vercel.app
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"
           echo "=========================================="
+
+          API_URL="${{ needs.deploy-backend.outputs.api_url }}"
+
           echo "✅ Build Configuration:"
-          echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
-          echo "  - From: Shell environment + .env.local (double override)"
+          echo "  - API URL: ${API_URL}"
+          echo "  - Method: Explicit --build-env flag (highest precedence)"
           echo "  - NEXTAUTH_SECRET: (from Vercel project)"
-          echo "  - NEXTAUTH_URL: ${NEXTAUTH_URL} (build placeholder)"
+          echo "  - NEXTAUTH_URL: https://placeholder.vercel.app (build placeholder)"
           echo "  - Runtime: NextAuth v4 auto-detects actual URL on Vercel"
           echo "=========================================="
           echo ""
 
-          # Verify the environment variable is set
-          if [ -z "$NEXT_PUBLIC_API_URL" ]; then
-            echo "❌ ERROR: NEXT_PUBLIC_API_URL is not set!"
+          # Verify the API URL is set
+          if [ -z "$API_URL" ]; then
+            echo "❌ ERROR: API_URL is not set!"
             exit 1
           fi
 
-          echo "🔍 NEXT_PUBLIC_API_URL confirmed: ${NEXT_PUBLIC_API_URL}"
+          echo "🔍 NEXT_PUBLIC_API_URL confirmed: ${API_URL}"
           echo ""
 
           vercel build \
+            --build-env NEXT_PUBLIC_API_URL="${API_URL}" \
+            --build-env NEXTAUTH_URL="https://placeholder.vercel.app" \
             ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }} \
             --token=${{ secrets.VERCEL_TOKEN }}
 
