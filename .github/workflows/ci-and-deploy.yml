@@ -512,6 +512,8 @@ jobs:
         run: npm install --global vercel@latest
 
       # Pull Vercel environment information (downloads env vars from Vercel project)
+      # NOTE: This creates .env files with vars from Vercel Dashboard
+      # We'll override NEXT_PUBLIC_API_URL in the next step
       - name: Pull Vercel Environment Information
         working-directory: ./apps/frontend
         env:
@@ -531,33 +533,55 @@ jobs:
           fi
 
           echo "✅ Environment variables pulled from Vercel"
+
+          # Check if .env files were created
+          echo ""
+          echo "📄 Checking for .env files:"
+          ls -la .env* 2>/dev/null || echo "No .env files found"
+          echo "=========================================="
+
+      # Override NEXT_PUBLIC_API_URL in .env files
+      # IMPORTANT: vercel pull creates .env files with values from Vercel Dashboard
+      # We need to override NEXT_PUBLIC_API_URL to use our deployed backend
+      - name: Override NEXT_PUBLIC_API_URL
+        working-directory: ./apps/frontend
+        run: |
+          echo "=========================================="
+          echo "  Overriding NEXT_PUBLIC_API_URL"
+          echo "=========================================="
+
+          API_URL="${{ needs.deploy-backend.outputs.api_url }}"
+          echo "Backend API URL: ${API_URL}"
+
+          # Create/update .env.production.local with our API URL
+          echo "NEXT_PUBLIC_API_URL=${API_URL}" > .env.production.local
+          echo "NEXTAUTH_URL=https://placeholder.vercel.app" >> .env.production.local
+
+          echo ""
+          echo "✅ Created .env.production.local:"
+          cat .env.production.local
           echo "=========================================="
 
       # Build project artifacts
       # IMPORTANT:
-      # - NEXT_PUBLIC_API_URL: Overridden to use backend from this workflow
+      # - NEXT_PUBLIC_API_URL: Overridden in .env.production.local above
       # - NEXTAUTH_SECRET: Pulled from Vercel project settings via 'vercel pull'
-      # - NEXTAUTH_URL: Set to placeholder for build validation
-      #   At runtime, trustHost: true makes NextAuth use actual deployment URL
+      # - NEXTAUTH_URL: Set in .env.production.local for build validation
+      #   At runtime, NextAuth v4 auto-detects deployment URL on Vercel
       - name: Build Project Artifacts
         working-directory: ./apps/frontend
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          # Override API URL to use the backend deployed in this workflow
-          NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
-          # Set build-time placeholder for NEXTAUTH_URL (satisfies build validation)
-          # trustHost: true in authOptions will use actual host at runtime
-          NEXTAUTH_URL: https://placeholder.vercel.app
         run: |
           echo "=========================================="
           echo "  Building with Vercel CLI"
           echo "=========================================="
           echo "✅ Build Configuration:"
-          echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
+          echo "  - API URL: (from .env.production.local)"
           echo "  - NEXTAUTH_SECRET: (from Vercel project)"
-          echo "  - NEXTAUTH_URL: ${NEXTAUTH_URL} (build placeholder)"
-          echo "  - trustHost: true (runtime will use actual URL)"
+          echo "  - NEXTAUTH_URL: (from .env.production.local - build placeholder)"
+          echo "  - Runtime: NextAuth v4 auto-detects actual URL on Vercel"
           echo "=========================================="
           echo ""
 

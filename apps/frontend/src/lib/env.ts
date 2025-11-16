@@ -32,6 +32,7 @@ const serverSchema = z.object({
   NEXTAUTH_SECRET: z
     .string()
     .min(32, 'NEXTAUTH_SECRET must be at least 32 characters for security')
+    .optional() // Optional during build, but required in production runtime
     .describe('Secret for encrypting JWT tokens and session cookies'),
   NEXTAUTH_URL: z
     .union([z.string().url(), z.literal(''), z.undefined()])
@@ -40,13 +41,13 @@ const serverSchema = z.object({
       // Handle empty string or undefined
       if (!val || val === '') {
         // Provide default for build-time validation
-        // At runtime with trustHost: true, NextAuth uses actual deployment URL
+        // At runtime, NextAuth v4 auto-detects deployment URL on Vercel
         return 'http://localhost:3000';
       }
       return val;
     })
     .describe(
-      'Base URL of your Next.js app. With trustHost: true, this is only used for build validation. Runtime uses actual deployment URL.'
+      'Base URL of your Next.js app. NextAuth v4 auto-detects this on Vercel at runtime.'
     )
 });
 
@@ -55,6 +56,9 @@ const serverSchema = z.object({
  * Throws error if validation fails
  */
 function validateEnv() {
+  const isProduction =
+    process.env.NODE_ENV === 'production' && process.env.VERCEL;
+
   // Client-side variables (available in browser)
   const clientEnv = clientSchema.safeParse({
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL
@@ -62,7 +66,13 @@ function validateEnv() {
 
   if (!clientEnv.success) {
     console.error('❌ Invalid client environment variables:');
-    console.error(clientEnv.error.flatten().fieldErrors);
+    console.error(
+      JSON.stringify(clientEnv.error.flatten().fieldErrors, null, 2)
+    );
+    console.error(
+      '\n🔍 Current NEXT_PUBLIC_API_URL:',
+      process.env.NEXT_PUBLIC_API_URL
+    );
     throw new Error('Invalid client environment variables');
   }
 
@@ -75,7 +85,9 @@ function validateEnv() {
 
   if (!serverEnv.success) {
     console.error('❌ Invalid server environment variables:');
-    console.error(serverEnv.error.flatten().fieldErrors);
+    console.error(
+      JSON.stringify(serverEnv.error.flatten().fieldErrors, null, 2)
+    );
 
     // Provide helpful error message for missing NEXTAUTH_SECRET
     if (serverEnv.error.flatten().fieldErrors.NEXTAUTH_SECRET) {
@@ -87,6 +99,15 @@ function validateEnv() {
     }
 
     throw new Error('Invalid server environment variables');
+  }
+
+  // Runtime validation: Ensure NEXTAUTH_SECRET exists in production
+  if (isProduction && !serverEnv.data.NEXTAUTH_SECRET) {
+    console.error('❌ NEXTAUTH_SECRET is required in production but not set!');
+    console.error(
+      'Set it in Vercel Dashboard: Settings → Environment Variables'
+    );
+    throw new Error('NEXTAUTH_SECRET is required in production');
   }
 
   return {
