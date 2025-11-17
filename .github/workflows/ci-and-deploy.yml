@@ -507,6 +507,10 @@ jobs:
           name: shared-types-${{ github.sha }}
           path: packages/shared-types/dist/
 
+      # Install Vercel CLI (required by deploy-to-vercel-action)
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
       # Deploy to Vercel using GitHub Action
       # Ref: https://github.com/BetaHuhn/deploy-to-vercel-action
       # This action handles building and deploying in one step
