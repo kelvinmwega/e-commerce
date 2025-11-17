@@ -10,6 +10,12 @@ import {
 
 const API_URL = ENV.NEXT_PUBLIC_API_URL;
 
+// Build-time verification: Log API URL configuration
+// This helps debug environment variable issues in deployments
+if (typeof window === 'undefined' && ENV.SERVER.IS_DEVELOPMENT) {
+  console.log('🔧 [API Client] Configured with API_URL:', API_URL);
+}
+
 // Retry configuration
 const DEFAULT_TIMEOUT_MS = 30000; // 30 seconds
 const MAX_RETRIES = 3;

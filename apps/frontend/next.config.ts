@@ -1,5 +1,19 @@
 import type { NextConfig } from 'next';
 
+// Build-time logging to verify environment variables
+console.log('\n🔨 [Next.js Build] Environment Configuration:');
+console.log('  - NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
+console.log('  - NODE_ENV:', process.env.NODE_ENV);
+console.log(
+  '  - VERCEL:',
+  process.env.VERCEL ? 'Yes (Vercel deployment)' : 'No (local build)'
+);
+console.log(
+  '  - NEXTAUTH_SECRET:',
+  process.env.NEXTAUTH_SECRET ? '✅ Set' : '⚠️ Not set'
+);
+console.log('');
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [

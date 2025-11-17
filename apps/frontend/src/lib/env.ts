@@ -119,6 +119,20 @@ function validateEnv() {
 // Validate on module load
 const env = validateEnv();
 
+// Log configuration on server startup (helps debug deployment issues)
+if (typeof window === 'undefined') {
+  console.log(
+    '🌍 [Environment] API URL configured as:',
+    env.client.NEXT_PUBLIC_API_URL
+  );
+  if (env.server.NODE_ENV === 'production') {
+    console.log(
+      '🔐 [Environment] NEXTAUTH_SECRET:',
+      env.server.NEXTAUTH_SECRET ? '✅ Set' : '❌ Missing'
+    );
+  }
+}
+
 /**
  * Type-safe environment configuration
  *

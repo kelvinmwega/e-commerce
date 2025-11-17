@@ -537,7 +537,8 @@ jobs:
 
       # Build project artifacts
       # IMPORTANT:
-      # - All environment variables passed directly via env: block
+      # - Environment variables passed via --build-env flags (highest precedence)
+      # - This ensures GitHub Actions env vars override Vercel Dashboard settings
       # - NEXT_PUBLIC_API_URL: From backend deployment output (inlined at build time)
       # - NEXTAUTH_SECRET: From GitHub Secrets (used at runtime)
       # - NEXTAUTH_URL: Placeholder for build; NextAuth v4 auto-detects on Vercel at runtime
@@ -561,7 +562,7 @@ jobs:
           echo "✅ Build Configuration:"
           echo "  - Environment: ${ENV_TYPE}"
           echo "  - API URL: ${NEXT_PUBLIC_API_URL}"
-          echo "  - Method: Process environment variables (highest precedence)"
+          echo "  - Method: --build-env flags (overrides Vercel Dashboard)"
           echo "  - NEXTAUTH_SECRET: ****** (from GitHub Secrets)"
           echo "  - NEXTAUTH_URL: ${NEXTAUTH_URL} (build placeholder)"
           echo "  - Runtime: NextAuth v4 auto-detects actual URL on Vercel"
@@ -580,13 +581,18 @@ jobs:
           echo "  - NEXTAUTH_URL: ${NEXTAUTH_URL}"
           echo ""
 
-          # Run Vercel build - Next.js will read from process.env
+          # Run Vercel build with explicit build-time env vars
+          # --build-env flags take highest precedence and override pulled env vars
           vercel build \
+            --build-env NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL}" \
+            --build-env NEXTAUTH_SECRET="${NEXTAUTH_SECRET}" \
+            --build-env NEXTAUTH_URL="${NEXTAUTH_URL}" \
             ${{ steps.set-env.outputs.environment == 'production' && '--prod' || '' }} \
             --token=${{ secrets.VERCEL_TOKEN }}
 
           echo ""
           echo "✅ Build completed successfully"
+          echo "  - NEXT_PUBLIC_API_URL was inlined as: ${NEXT_PUBLIC_API_URL}"
           echo "=========================================="
 
       # Deploy to Vercel
