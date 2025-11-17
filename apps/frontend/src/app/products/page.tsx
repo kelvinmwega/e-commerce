@@ -1,0 +1,95 @@
+import { Metadata } from 'next';
+import { Suspense } from 'react';
+import ProductGrid from '@/components/products/product-grid';
+import { getProducts, getCategories } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+
+export const metadata: Metadata = {
+  title: 'Products | Car Parts E-Commerce',
+  description: 'Browse our complete catalog of quality automotive parts'
+};
+
+interface ProductsPageProps {
+  searchParams: {
+    category?: string;
+    sortBy?: string;
+  };
+}
+
+function ProductGridSkeleton() {
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="space-y-4">
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default async function ProductsPage({
+  searchParams
+}: ProductsPageProps) {
+  // Server-side data fetching with error handling
+  const [products, categories] = await Promise.all([
+    getProducts({
+      category: searchParams.category,
+      sortBy: searchParams.sortBy
+    }).catch(() => []),
+    getCategories().catch(() => [])
+  ]);
+
+  const selectedCategory = searchParams.category;
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      {/* Page Header */}
+      <div className="mb-8">
+        <h1 className="mb-2 text-3xl font-bold tracking-tight md:text-4xl">
+          All Products
+        </h1>
+        <p className="text-muted-foreground">
+          Browse our complete catalog of quality automotive parts
+        </p>
+      </div>
+
+      {/* Filters Section */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">Filter by category:</span>
+        <Button
+          variant={!selectedCategory ? 'default' : 'outline'}
+          size="sm"
+          asChild
+        >
+          <a href="/products">All</a>
+        </Button>
+        {categories.map(category => (
+          <Button
+            key={category._id}
+            variant={selectedCategory === category._id ? 'default' : 'outline'}
+            size="sm"
+            asChild
+          >
+            <a href={`/products?category=${category._id}`}>{category.name}</a>
+          </Button>
+        ))}
+      </div>
+
+      {/* Results Count */}
+      <div className="mb-4 text-sm text-muted-foreground">
+        {products.length === 0
+          ? 'No products found'
+          : `Showing ${products.length} ${products.length === 1 ? 'product' : 'products'}`}
+      </div>
+
+      {/* Product Grid */}
+      <Suspense fallback={<ProductGridSkeleton />}>
+        <ProductGrid products={products} />
+      </Suspense>
+    </div>
+  );
+}
