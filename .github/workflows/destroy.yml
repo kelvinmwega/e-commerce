@@ -67,6 +67,7 @@ env:
   AWS_REGION: us-east-1
   TF_VERSION: 1.10.3
   NODE_VERSION: 20
+  CACHE_VERSION: v1
 
 jobs:
   # Destroy AWS backend infrastructure
@@ -137,10 +138,20 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            infrastructure/.terraform
-            infrastructure/.terraform.lock.hcl
-          key: terraform-${{ runner.os }}-${{ hashFiles('infrastructure/**/.terraform.lock.hcl') }}
-          restore-keys: terraform-${{ runner.os }}-
+            infrastructure/deployment/.terraform
+            infrastructure/deployment/.terraform.lock.hcl
+            ~/.terraform.d/plugin-cache
+          key:
+            terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{
+            hashFiles('infrastructure/deployment/.terraform.lock.hcl') }}
+          restore-keys: |
+            terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-
+
+      # Setup Terraform plugin cache
+      - name: Setup Terraform plugin cache
+        run: |
+          mkdir -p ~/.terraform.d/plugin-cache
+          echo 'plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"' > ~/.terraformrc
 
       # Create placeholder build artifacts (required for Terraform plan)
       - name: Create placeholder artifacts
@@ -161,7 +172,7 @@ jobs:
 
       # Initialize Terraform
       - name: Terraform Init
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           echo "Initializing Terraform..."
           terraform init \
@@ -205,7 +216,7 @@ jobs:
 
       # Force unlock if state is locked
       - name: Check and release state lock
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         continue-on-error: true
         env:
           TF_VAR_environment: ${{ github.event.inputs.environment }}
@@ -249,7 +260,7 @@ jobs:
 
       # Verify state exists
       - name: Verify Terraform state
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           echo "Checking if infrastructure exists..."
           if ! terraform state list > /dev/null 2>&1; then
@@ -269,7 +280,7 @@ jobs:
 
       # Plan destruction
       - name: Terraform Plan Destroy
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ github.event.inputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
@@ -284,7 +295,7 @@ jobs:
       # Destroy infrastructure
       - name: Terraform Destroy
         id: destroy
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ github.event.inputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}

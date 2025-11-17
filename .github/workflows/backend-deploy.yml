@@ -99,7 +99,11 @@ jobs:
       - name: Run tests
         if: github.event.inputs.skip_tests != 'true'
         working-directory: ./apps/backend
-        run: npm run test:cov -- --passWithNoTests
+        run: npm run test -- --coverage --passWithNoTests
+
+      - name: Type check backend
+        working-directory: ./apps/backend
+        run: npm run type-check
 
       # Warning if tests are skipped
       - name: Tests skipped warning
@@ -113,17 +117,17 @@ jobs:
 
       - name: Build Lambda Layer
         working-directory: ./apps/backend
-        run: bash scripts/build-layer.sh
+        run: npm run build:layer
 
       - name: Build Lambda Functions
         working-directory: ./apps/backend
-        run: bash scripts/build-lambdas.sh
+        run: npm run build:lambdas
 
       # Upload build artifacts for deployment
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: lambda-artifacts-${{ github.sha }}
+          name: backend-artifacts-${{ github.sha }}
           path: |
             apps/backend/dist/shared-layer.zip
             apps/backend/dist/lambdas/*.zip
@@ -160,7 +164,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: lambda-artifacts-${{ github.sha }}
+          name: backend-artifacts-${{ github.sha }}
           path: apps/backend/dist
 
       # Set environment variable
@@ -189,12 +193,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            infrastructure/.terraform
-            infrastructure/.terraform.lock.hcl
+            infrastructure/deployment/.terraform
+            infrastructure/deployment/.terraform.lock.hcl
             ~/.terraform.d/plugin-cache
           key:
             terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{
-            hashFiles('infrastructure/**/.terraform.lock.hcl') }}
+            hashFiles('infrastructure/deployment/.terraform.lock.hcl') }}
           restore-keys: |
             terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-
 
@@ -206,24 +210,18 @@ jobs:
 
       # Initialize Terraform
       - name: Terraform Init
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           terraform init -upgrade=false -reconfigure -backend-config="key=car-parts-${{ steps.set-env.outputs.environment }}.tfstate"
 
-      # Check Terraform formatting
-      - name: Terraform Format Check
-        working-directory: ./infrastructure
-        run: terraform fmt -check -recursive
-        continue-on-error: true
-
       # Validate Terraform configuration
       - name: Terraform Validate
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: terraform validate
 
       # Plan Terraform changes
       - name: Terraform Plan
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ steps.set-env.outputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
@@ -238,7 +236,7 @@ jobs:
       # Cleanup secrets scheduled for deletion
       - name: Cleanup Secrets Manager
         if: github.event.inputs.cleanup_secrets != 'false'
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           echo "=========================================="
           echo "  Cleaning up AWS Secrets Manager"
@@ -262,7 +260,7 @@ jobs:
 
       # Apply Terraform changes
       - name: Terraform Apply
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ steps.set-env.outputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
@@ -278,7 +276,7 @@ jobs:
       # Get deployment outputs
       - name: Get Terraform Outputs
         id: outputs
-        working-directory: ./infrastructure
+        working-directory: ./infrastructure/deployment
         run: |
           API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
           echo "api_url=${API_URL}" >> $GITHUB_OUTPUT
