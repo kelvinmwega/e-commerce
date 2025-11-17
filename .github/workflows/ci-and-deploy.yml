@@ -508,24 +508,31 @@ jobs:
           path: packages/shared-types/dist/
 
       # Deploy to Vercel using GitHub Action
-      # Note: Using BetaHuhn/deploy-to-vercel-action as vercel/actions/deploy@v0 doesn't exist
+      # Ref: https://github.com/BetaHuhn/deploy-to-vercel-action
       # This action handles building and deploying in one step
       - name: Deploy to Vercel
         id: deploy
         uses: BetaHuhn/deploy-to-vercel-action@v1
         with:
+          # Authentication
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # Monorepo configuration
           WORKING_DIRECTORY: ./apps/frontend
+          # Environment targeting (production vs preview)
           PRODUCTION: ${{ steps.set-env.outputs.environment == 'production' }}
-          # Pass environment variables to build
-          # NEXT_PUBLIC_* vars are inlined at build time
+          # GitHub integration
+          GITHUB_DEPLOYMENT: true
+          CREATE_COMMENT: true
+          # Build environment variables
+          # Note: Values must be quoted as per action documentation
+          # NEXT_PUBLIC_* vars are inlined at build time into JS bundle
           BUILD_ENV: |
-            NEXT_PUBLIC_API_URL=${{ needs.deploy-backend.outputs.api_url }}
-            NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}
-            NEXTAUTH_URL=https://placeholder.vercel.app
+            NEXT_PUBLIC_API_URL="${{ needs.deploy-backend.outputs.api_url }}"
+            NEXTAUTH_SECRET="${{ secrets.NEXTAUTH_SECRET }}"
+            NEXTAUTH_URL="https://placeholder.vercel.app"
 
       # Deployment summary
       - name: Frontend Deployment Summary
