@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 };
 
 interface ProductsPageProps {
-  searchParams: {
+  searchParams: Promise<{
     category?: string;
     sortBy?: string;
-  };
+  }>;
 }
 
 function ProductGridSkeleton() {
@@ -34,16 +34,19 @@ function ProductGridSkeleton() {
 export default async function ProductsPage({
   searchParams
 }: ProductsPageProps) {
+  // Next.js 15: searchParams is now async
+  const params = await searchParams;
+
   // Server-side data fetching with error handling
   const [products, categories] = await Promise.all([
     getProducts({
-      category: searchParams.category,
-      sortBy: searchParams.sortBy
+      category: params.category,
+      sortBy: params.sortBy
     }).catch(() => []),
     getCategories().catch(() => [])
   ]);
 
-  const selectedCategory = searchParams.category;
+  const selectedCategory = params.category;
 
   return (
     <div className="container mx-auto px-4 py-8">
