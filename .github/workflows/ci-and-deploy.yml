@@ -511,9 +511,9 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
-      # Link Vercel project (retrieve project settings only)
+      # Link Vercel project and pull settings
       # This creates .vercel/project.json and .vercel/.env files needed for vercel build
-      # We use vercel link with --yes to auto-confirm, but don't use the env vars it pulls
+      # We use vercel pull to retrieve project settings (required for vercel build)
       - name: Link Vercel Project
         working-directory: ./apps/frontend
         env:
@@ -524,11 +524,15 @@ jobs:
           echo "  Linking Vercel Project"
           echo "=========================================="
 
-          # Use vercel link to set up project properly
-          # This creates the necessary .vercel directory structure
-          vercel link --yes --token=${{ secrets.VERCEL_TOKEN }}
+          # Pull project settings (includes link + settings download)
+          # Environment is based on deployment target (production or preview)
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+          else
+            vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+          fi
 
-          echo "✅ Vercel project linked successfully"
+          echo "✅ Vercel project linked and settings pulled successfully"
           echo "=========================================="
 
       # Build project artifacts
