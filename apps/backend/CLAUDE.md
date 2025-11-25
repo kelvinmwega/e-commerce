@@ -1,215 +1,48 @@
-# CLAUDE.md — Car Parts E-Commerce Serverless Project
+# Backend CLAUDE.md — Serverless API
 
-> **AI Development Guide**: This document defines coding standards, architectural patterns, and best practices for AI-assisted development of this serverless e-commerce platform.
+> Lambda-based REST API for Car Parts E-Commerce
 
----
+## Stack
 
-## 📋 Project Context
+- **Runtime**: Node.js 20.x (ESM)
+- **Framework**: AWS Lambda + API Gateway
+- **Database**: MongoDB Atlas
+- **Validation**: Zod
+- **Middleware**: Middy
+- **Logging**: Pino
 
-### Overview
-
-A **fully serverless**, cloud-native e-commerce API for automotive parts built on AWS Lambda, API Gateway, and MongoDB Atlas. The architecture prioritizes cost efficiency, automatic scaling, and operational simplicity through Infrastructure as Code (Terraform).
-
-### Key Facts
-
-- **Runtime**: Node.js 20.x (ESM modules)
-- **Language**: TypeScript 5.x (strict mode enabled)
-- **Architecture**: Event-driven serverless microservices
-- **Database**: MongoDB Atlas (carparts database)
-- **Infrastructure**: Terraform 1.6+ (modular design)
-- **CI/CD**: GitHub Actions
-- **Deployment Target**: AWS (multi-region capable)
-
-### Migration Status
-
-✅ **Complete** - Migrated from NestJS monolith to native serverless (v3.0.0)
-
----
-
-## 🏗️ Architecture Principles
-
-### Core Tenets
-
-1. **Serverless-First**: No servers, no containers—pure Lambda functions
-2. **Domain Isolation**: Each Lambda owns its domain (auth, users, products, etc.)
-3. **Shared Utilities**: Common logic lives in Lambda Layers, not duplicated
-4. **Infrastructure as Code**: 100% Terraform—no manual AWS Console changes
-5. **Type Safety**: TypeScript everywhere with strict null checks
-6. **Security by Default**: Secrets Manager, IAM least privilege, encrypted at rest/transit
-
-### Architectural Constraints
-
-❌ **Forbidden**:
-
-- No NestJS or Express frameworks
-- No monolithic architectures
-- No hardcoded secrets or credentials
-- No direct database connection strings in code
-- No synchronous inter-function calls
-
-✅ **Required**:
-
-- Event-driven Lambda handlers
-- Middy middleware for request/response lifecycle
-- Zod schemas for all input validation
-- Pino structured logging
-- AWS SDK v3 (modular imports only)
-
----
-
-## 📁 Project Structure
+## Structure
 
 ```
-car-parts-e-commerce/
-├── src/
-│   └── lambdas/              # Lambda function handlers
-│       ├── auth/
-│       │   └── handler.ts    # Signup, signin, JWT generation
-│       ├── users/
-│       │   └── handler.ts    # User CRUD operations
-│       ├── products/
-│       │   └── handler.ts    # Product CRUD + S3 image uploads
-│       ├── categories/
-│       │   └── handler.ts    # Category management
-│       └── health/
-│           └── handler.ts    # Health check endpoint
-│
-├── layers/
-│   └── shared/               # Lambda Layer (reusable utilities)
-│       ├── package.json      # Layer dependencies (production only)
-│       ├── db-client.ts      # MongoDB connection pooling
-│       ├── http.ts           # Standardized HTTP responses
-│       ├── logger.ts         # Pino logger with context
-│       ├── validation.ts     # Zod schemas + validators
-│       ├── jwt.ts            # Token sign/verify
-│       ├── bcrypt.ts         # Password hashing
-│       ├── s3-utils.ts       # S3 upload/delete + Sharp processing
-│       └── secrets.ts        # AWS Secrets Manager integration
-│
-├── deployment/               # Terraform infrastructure
-│   ├── main.tf              # Main orchestration
-│   ├── variables.tf         # Input variables
-│   ├── outputs.tf           # Stack outputs
-│   ├── backend.tf           # Remote state (S3 + DynamoDB)
-│   ├── versions.tf          # Provider version constraints
-│   ├── modules/             # Reusable Terraform modules
-│   │   ├── networking/      # VPC, subnets, NAT, peering
-│   │   ├── security/        # IAM, Secrets Manager, KMS, WAF
-│   │   ├── lambda/          # Lambda function module
-│   │   ├── api-gateway/     # API Gateway + authorizer
-│   │   ├── storage/         # S3 + CloudFront
-│   │   ├── mongodb-atlas/   # MongoDB cluster
-│   │   └── observability/   # CloudWatch, X-Ray, alarms
-│   ├── environments/
-│   │   ├── test.tfvars      # Test environment config
-│   │   └── prod.tfvars      # Production config
-│   └── scripts/
-│       ├── init.sh          # Initialize Terraform backend
-│       ├── apply.sh         # Deploy infrastructure
-│       └── destroy.sh       # Teardown infrastructure
-│
-├── scripts/
-│   ├── build-lambdas.sh     # esbuild → ESM bundles → zip
-│   └── build-layer.sh       # Compile layer → nodejs/ structure → zip
-│
-├── .github/workflows/
-│   ├── deploy.yml           # CI/CD deployment pipeline
-│   └── destroy.yml          # Infrastructure teardown
-│
-├── package.json             # Root dependencies (dev only)
-├── tsconfig.json            # TypeScript config (ESM + strict)
-├── README.md                # User-facing documentation
-├── ADR-001-SERVERLESS-INFRASTRUCTURE.md  # Architecture decisions
-└── CLAUDE.md                # This file
+src/lambdas/
+├── auth/handler.ts       # signup, signin, JWT
+├── users/handler.ts      # user CRUD
+├── products/handler.ts   # product CRUD + S3 images
+├── categories/handler.ts # category management
+└── health/handler.ts     # health check
+
+layers/shared/            # Lambda Layer utilities
+├── db-client.ts          # MongoDB connection (cached)
+├── http.ts               # Response helpers (ok, badRequest, etc.)
+├── logger.ts             # Pino structured logging
+├── validation.ts         # Zod helpers
+├── jwt.ts                # Token sign/verify
+├── bcrypt.ts             # Password hashing
+├── s3-utils.ts           # S3 + image processing
+└── secrets.ts            # AWS Secrets Manager
 ```
 
----
+## Commands
 
-## 🔧 Coding Standards
-
-### TypeScript Configuration
-
-```json
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "node",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true
-  }
-}
+```bash
+npm run build:lambdas    # Build Lambda functions
+npm run build:layer      # Build shared layer
+npm run build            # Build all
+npm test                 # Run tests
+npm run test:e2e         # E2E tests
 ```
 
-### Import Conventions
-
-**Lambda Handlers** (src/lambdas/\*/handler.ts):
-
-```typescript
-// AWS Lambda types (always first)
-import {
-  APIGatewayProxyEventV2,
-  APIGatewayProxyResultV2,
-  Context
-} from 'aws-lambda';
-
-// Middleware (Middy)
-import middy from '@middy/core';
-import httpJsonBodyParser from '@middy/http-json-body-parser';
-import httpErrorHandler from '@middy/http-error-handler';
-
-// Validation (Zod)
-import { z } from 'zod';
-
-// MongoDB (if needed)
-import { ObjectId } from 'mongodb';
-
-// Shared layer utilities (use @layer/* paths)
-import { getMongoClient } from '@layer/db-client';
-import {
-  ok,
-  created,
-  badRequest,
-  unauthorized,
-  serverError
-} from '@layer/http';
-import { createContextLogger } from '@layer/logger';
-import { validateBody, isValidationError } from '@layer/validation';
-import { signToken, verifyToken } from '@layer/jwt';
-import { hashPassword, comparePassword } from '@layer/bcrypt';
-import { processAndUploadImage, deleteFromS3 } from '@layer/s3-utils';
-```
-
-**Shared Layer Modules** (layers/shared/\*.ts):
-
-```typescript
-// Use .js extensions for ESM imports (required for Lambda)
-import { getSecret } from './secrets.js';
-import { logger } from './logger.js';
-```
-
-### Naming Conventions
-
-| Type                      | Convention                       | Example                                |
-| ------------------------- | -------------------------------- | -------------------------------------- |
-| **Lambda Functions**      | lowercase-hyphen                 | `carparts-auth-prod`                   |
-| **Handler Files**         | handler.ts                       | `src/lambdas/auth/handler.ts`          |
-| **Layer Modules**         | kebab-case.ts                    | `db-client.ts`, `s3-utils.ts`          |
-| **Validation Schemas**    | PascalCase + Schema suffix       | `SignupSchema`, `CreateProductSchema`  |
-| **Type Definitions**      | PascalCase + Input/Output suffix | `SignupInput`, `ProductOutput`         |
-| **Environment Variables** | UPPER_SNAKE_CASE                 | `JWT_SECRET_ARN`, `MONGODB_URI_SECRET` |
-| **Terraform Resources**   | snake_case                       | `lambda_functions`, `api_gateway`      |
-
----
-
-## 🎯 Lambda Handler Pattern
-
-### Standard Handler Template
-
-Every Lambda handler MUST follow this structure:
+## Lambda Handler Pattern
 
 ```typescript
 import {
@@ -219,7 +52,6 @@ import {
 } from 'aws-lambda';
 import middy from '@middy/core';
 import httpJsonBodyParser from '@middy/http-json-body-parser';
-import httpErrorHandler from '@middy/http-error-handler';
 import { z } from 'zod';
 
 import { getMongoClient } from '@layer/db-client';
@@ -227,179 +59,136 @@ import { ok, badRequest, serverError } from '@layer/http';
 import { createContextLogger } from '@layer/logger';
 import { validateBody, isValidationError } from '@layer/validation';
 
-// 1. Define Zod validation schemas
-const CreateResourceSchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().optional()
+const InputSchema = z.object({
+  name: z.string().min(1)
 });
 
-type CreateResourceInput = z.infer<typeof CreateResourceSchema>;
-
-// 2. Base handler function (async)
 const baseHandler = async (
   event: APIGatewayProxyEventV2,
   context: Context
 ): Promise<APIGatewayProxyResultV2> => {
   const log = createContextLogger(context);
   const method = event.requestContext.http.method;
-  const path = event.requestContext.http.path;
-
-  log.info({ method, path }, 'Request received');
 
   try {
     const db = await getMongoClient();
-    const collection = db.collection('resources');
 
-    // 3. Route by HTTP method and path
-    if (method === 'POST' && path.includes('/create')) {
-      const validated = validateBody(CreateResourceSchema, event.body);
+    if (method === 'POST') {
+      const validated = validateBody(InputSchema, event.body);
+      if (isValidationError(validated)) return validated;
 
-      if (isValidationError(validated)) {
-        return validated; // Returns badRequest() automatically
-      }
-
-      const result = await collection.insertOne({
-        ...validated,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      });
-
-      log.info({ id: result.insertedId }, 'Resource created');
-      return ok({ id: result.insertedId, ...validated });
+      const result = await db.collection('items').insertOne(validated);
+      return ok({ id: result.insertedId });
     }
 
     return badRequest('Unsupported route');
   } catch (error) {
     log.error({ error }, 'Handler error');
-    return serverError('An error occurred processing your request');
+    return serverError('Processing error');
   }
 };
 
-// 4. Export wrapped handler with Middy
-export const handler = middy(baseHandler)
-  .use(httpJsonBodyParser())
-  .use(httpErrorHandler());
+export const handler = middy(baseHandler).use(httpJsonBodyParser());
 ```
 
-### Handler Responsibilities
-
-Each Lambda handler should:
-
-1. **Log Request Context**: Use `createContextLogger(context)` for structured logging
-2. **Validate Input**: Use Zod schemas via `validateBody()` helper
-3. **Route Logic**: Switch on HTTP method + path segments
-4. **Database Operations**: Use cached MongoDB client from layer
-5. **Error Handling**: Catch all errors and return standardized responses
-6. **Return Properly**: Always return `APIGatewayProxyResultV2` objects
-
----
-
-## 📦 Shared Layer Guidelines
-
-### Layer Module Structure
-
-Each module in `layers/shared/` MUST:
-
-- Export named functions (no default exports)
-- Use `.js` extensions in imports (ESM requirement)
-- Handle errors gracefully with logging
-- Cache expensive resources (DB connections, secrets)
-- Be stateless (no global mutable state)
-
-### Example: db-client.ts
+## Layer Import Convention
 
 ```typescript
-import { MongoClient, Db } from 'mongodb';
+// In Lambda handlers - use @layer/* alias
+import { getMongoClient } from '@layer/db-client';
+import { ok, badRequest } from '@layer/http';
+
+// In layer modules - use .js extension (ESM)
 import { getSecret } from './secrets.js';
-import { logger } from './logger.js';
-
-let cachedClient: MongoClient | null = null;
-let cachedDb: Db | null = null;
-
-/**
- * Get MongoDB database connection (cached across invocations)
- * @returns {Promise<Db>} MongoDB database instance
- */
-export async function getMongoClient(): Promise<Db> {
-  if (cachedDb && cachedClient) {
-    logger.info('Using cached MongoDB connection');
-    return cachedDb;
-  }
-
-  try {
-    const mongoUri = await getSecret('MONGODB_URI_SECRET');
-
-    cachedClient = new MongoClient(mongoUri);
-    await cachedClient.connect();
-
-    cachedDb = cachedClient.db('carparts');
-
-    logger.info('MongoDB connection established');
-    return cachedDb;
-  } catch (error) {
-    logger.error({ error }, 'Failed to connect to MongoDB');
-    throw new Error('Database connection failed');
-  }
-}
-
-/**
- * Close MongoDB connection (use sparingly, Lambda reuses containers)
- */
-export async function closeConnection(): Promise<void> {
-  if (cachedClient) {
-    await cachedClient.close();
-    cachedClient = null;
-    cachedDb = null;
-    logger.info('MongoDB connection closed');
-  }
-}
 ```
 
-### Layer Usage Rules
-
-1. **Import Paths**: Use `@layer/*` in Lambda handlers (configured in tsconfig.json)
-2. **Dependencies**: Layer has its own `package.json` with production deps only
-3. **Build Process**: esbuild bundles each module into `nodejs/node_modules/@layer/*/index.js`
-4. **Size Limit**: Keep layer under 50MB (unzipped) for optimal cold starts
-5. **Versioning**: Update layer version when shared code changes
-
----
-
-## ✅ Validation with Zod
-
-### Schema Patterns
+## Validation Patterns
 
 ```typescript
 import { z } from 'zod';
 
-// Email validation
-export const EmailSchema = z.string().email().toLowerCase();
-
-// Password requirements
-export const PasswordSchema = z
+// Common schemas
+const EmailSchema = z.string().email().toLowerCase();
+const PasswordSchema = z
   .string()
-  .min(8, 'Password must be at least 8 characters')
-  .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-  .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-  .regex(/[0-9]/, 'Password must contain at least one number');
+  .min(8)
+  .regex(/[A-Z]/, 'Needs uppercase')
+  .regex(/[0-9]/, 'Needs number');
+const ObjectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/);
 
-// MongoDB ObjectId validation
-export const ObjectIdSchema = z
-  .string()
-  .refine(val => /^[0-9a-fA-F]{24}$/.test(val), {
-    message: 'Invalid ObjectId format'
-  });
-
-// Request body schema composition
+// Request schema
 const SignupSchema = z.object({
   name: z.string().min(1).max(32),
   email: EmailSchema,
-  password: PasswordSchema,
-  about: z.string().optional().default('')
+  password: PasswordSchema
 });
-
-type SignupInput = z.infer<typeof SignupSchema>;
 ```
+
+## HTTP Response Helpers
+
+```typescript
+import {
+  ok,
+  created,
+  badRequest,
+  unauthorized,
+  notFound,
+  serverError
+} from '@layer/http';
+
+return ok({ data }); // 200
+return created({ id }); // 201
+return badRequest('Invalid'); // 400
+return unauthorized(); // 401
+return notFound('Not found'); // 404
+return serverError('Error'); // 500
+```
+
+## Constraints
+
+❌ **Forbidden**
+
+- No Express/NestJS frameworks
+- No hardcoded secrets
+- No synchronous inter-Lambda calls
+- No `any` types
+
+✅ **Required**
+
+- Middy middleware
+- Zod validation
+- Pino logging
+- AWS SDK v3 (modular imports)
+
+## API Endpoints
+
+| Route              | Method  | Auth  | Lambda     |
+| ------------------ | ------- | ----- | ---------- |
+| `/auth/signup`     | POST    | No    | auth       |
+| `/auth/signin`     | POST    | No    | auth       |
+| `/users/:id`       | GET/PUT | Yes   | users      |
+| `/products`        | GET     | No    | products   |
+| `/product/:id`     | GET     | No    | products   |
+| `/product/create`  | POST    | Admin | products   |
+| `/categories`      | GET     | No    | categories |
+| `/category/create` | POST    | Admin | categories |
+| `/health`          | GET     | No    | health     |
+
+## Environment Variables
+
+```bash
+AWS_REGION=us-east-1
+MONGODB_URI_SECRET=arn:aws:secretsmanager:...
+JWT_SECRET_ARN=arn:aws:secretsmanager:...
+S3_BUCKET_NAME=carparts-products-prod
+```
+
+---
+
+See `ADR-001-SERVERLESS-INFRASTRUCTURE.md` for architecture decisions.
+type SignupInput = z.infer<typeof SignupSchema>;
+
+````
 
 ### Validation Helper Usage
 
@@ -414,7 +203,7 @@ if (isValidationError(validated)) {
 
 // Type is now SignupInput (safe to use)
 const { name, email, password } = validated;
-```
+````
 
 ---
 

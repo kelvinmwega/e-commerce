@@ -1,345 +1,105 @@
-# CLAUDE.md
+# Frontend CLAUDE.md — Next.js Application
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+> Modern e-commerce storefront for Car Parts platform
 
-## 🎯 Project Mission
+## Stack
 
-**Car Parts E-Commerce Platform** - A modern, production-ready e-commerce application for selling automotive parts online. This project serves as a **hands-on learning environment for AI-assisted product development**, applying industry-standard practices and cutting-edge technologies to build a real-world SaaS product.
+- **Framework**: Next.js 15.1.4 (App Router + RSC)
+- **Language**: TypeScript 5.7 (strict)
+- **UI**: React 19 + Tailwind CSS + shadcn/ui
+- **Auth**: NextAuth.js 4.24 (JWT strategy)
+- **Forms**: React Hook Form + Zod
+- **State**: Zustand (client), RSC (server)
+- **Testing**: Jest, Playwright
 
-### Core Objectives
-
-1. **E-Commerce Platform**: Full-featured online store for car parts with customer-facing storefront and admin back-office
-2. **Learning Lab**: Practical experience in modern full-stack development using AI pair programming
-3. **Industry Standards**: Implement best practices for scalability, security, type safety, and user experience
-4. **AI-First Development**: Leverage Claude Code and AI agents for architecture design, implementation, and testing
-
----
-
-## 🏗️ Technology Stack
-
-### Frontend (Current Repository)
-
-- **Framework**: Next.js 15.1.4 (App Router with RSC)
-- **Language**: TypeScript 5.7.3 (strict mode)
-- **UI Framework**: React 19.0.0
-- **Styling**: Tailwind CSS 3.4.17 + shadcn/ui (Radix UI primitives)
-- **Authentication**: NextAuth.js 4.24.11 (JWT strategy)
-- **Forms**: React Hook Form 7.65.0 + Zod 3.25.76 validation
-- **State Management**: Zustand 5.0.2 (client state), React Server Components (server state)
-- **Icons**: Lucide React 0.468.0
-- **Testing**: Jest 29.7.0, React Testing Library 16.1.0, Playwright 1.49.1
-- **Node**: 20+ (LTS)
-
-### Backend API
-
-- **Repository**: [car-parts-e-commerce](https://github.com/kelvinmwega/car-parts-e-commerce)
-- **API**: RESTful API (AWS-hosted, details in backend repo)
-- **Default URL**: `http://localhost:8000/api` (dev), AWS API Gateway (prod)
-
-### Design System
-
-- **Component Library**: shadcn/ui (customizable, copy-paste components)
-- **Design Tokens**: CSS variables in [src/app/globals.css](src/app/globals.css)
-- **Typography**: Inter font (Next.js font optimization)
-- **Icons**: Lucide React (tree-shakeable)
-
----
-
-## 📁 Project Structure
+## Structure
 
 ```
-car-parts-e-commerce-front-end/
-├── src/
-│   ├── app/                        # Next.js App Router
-│   │   ├── (auth)/                 # Auth route group (shared layout)
-│   │   │   ├── signin/
-│   │   │   │   └── page.tsx        # Sign in page
-│   │   │   └── signup/
-│   │   │       └── page.tsx        # Sign up page
-│   │   ├── (dashboard)/            # Dashboard route group
-│   │   │   ├── admin/
-│   │   │   │   └── page.tsx        # Admin dashboard (role: 1)
-│   │   │   └── user/
-│   │   │       └── page.tsx        # User dashboard
-│   │   ├── api/                    # API routes
-│   │   │   └── auth/
-│   │   │       └── signup/         # Proxy signup to avoid CORS
-│   │   ├── server-error/
-│   │   │   └── page.tsx            # Error boundary page
-│   │   ├── layout.tsx              # Root layout (providers, fonts)
-│   │   ├── page.tsx                # Homepage (product catalog)
-│   │   ├── error.tsx               # Error boundary
-│   │   ├── global-error.tsx        # Global error handler
-│   │   └── globals.css             # Global styles + Tailwind
-│   │
-│   ├── components/                 # React components
-│   │   ├── auth/
-│   │   │   ├── signin-form.tsx     # Sign in form (client component)
-│   │   │   └── signup-form.tsx     # Sign up form (client component)
-│   │   ├── layout/
-│   │   │   └── navbar.tsx          # Navigation bar
-│   │   ├── products/
-│   │   │   └── product-grid.tsx    # Product grid display
-│   │   ├── providers/
-│   │   │   └── session-provider.tsx # NextAuth session provider
-│   │   ├── ui/                     # shadcn/ui components
-│   │   │   ├── button.tsx
-│   │   │   ├── card.tsx
-│   │   │   ├── form.tsx
-│   │   │   ├── input.tsx
-│   │   │   ├── toast.tsx
-│   │   │   └── ...                 # 15+ UI primitives
-│   │   └── error-boundary.tsx      # Error boundary component
-│   │
-│   ├── lib/                        # Core utilities
-│   │   ├── api.ts                  # Centralized API client
-│   │   ├── auth.ts                 # NextAuth configuration
-│   │   ├── env.ts                  # Environment validation
-│   │   ├── utils.ts                # Helper functions (cn, etc.)
-│   │   └── validations.ts          # Zod schemas
-│   │
-│   ├── types/                      # TypeScript types
-│   │   ├── errors.ts               # Custom error classes
-│   │   ├── next-auth.d.ts          # NextAuth module augmentation
-│   │   ├── product.ts              # Product/Category types
-│   │   └── user.ts                 # User/Auth types
-│   │
-│   ├── hooks/                      # Custom React hooks
-│   │   └── use-toast.ts            # Toast notification hook
-│   │
-│   └── middleware.ts               # NextAuth route protection
-│
-├── public/                         # Static assets
-├── .env.example                    # Environment template
-├── .env.development                # Development config
-├── next.config.ts                  # Next.js configuration
-├── tailwind.config.ts              # Tailwind configuration
-├── tsconfig.json                   # TypeScript configuration
-├── components.json                 # shadcn/ui configuration
-├── AUTH_FLOW_DOCUMENTATION.md      # Auth flow diagrams
-└── CLAUDE.md                       # This file
+src/
+├── app/                      # Next.js App Router
+│   ├── (auth)/               # Auth routes (signin, signup)
+│   ├── (dashboard)/          # Protected routes (user, admin)
+│   ├── api/                  # API routes
+│   ├── products/             # Product pages
+│   ├── layout.tsx            # Root layout
+│   └── page.tsx              # Homepage
+├── components/
+│   ├── auth/                 # Auth forms
+│   ├── layout/               # Navbar, footer
+│   ├── products/             # Product components
+│   ├── providers/            # Context providers
+│   └── ui/                   # shadcn/ui components
+├── lib/
+│   ├── api.ts                # API client
+│   ├── auth.ts               # NextAuth config
+│   ├── validations.ts        # Zod schemas
+│   └── utils.ts              # Helpers
+├── types/                    # Frontend-specific types
+├── hooks/                    # Custom hooks
+└── middleware.ts             # Route protection
 ```
 
----
+## Commands
 
-## 🔑 Authentication & Authorization
+```bash
+npm run dev          # Dev server (localhost:3000)
+npm run build        # Production build
+npm run type-check   # TypeScript check
+npm run lint         # ESLint
+npm test             # Jest tests
+npm run test:e2e     # Playwright E2E
+```
 
-### Architecture Overview
+## Component Patterns
 
-- **Strategy**: NextAuth.js with Credentials Provider + JWT sessions
-- **Token Storage**: HTTP-only cookies (secure, XSS-protected)
-- **Session Duration**: 30 days
-- **Backend Integration**: JWT from backend API stored in NextAuth session
-
-### Authentication Flow
-
-See [AUTH_FLOW_DOCUMENTATION.md](AUTH_FLOW_DOCUMENTATION.md) for detailed sequence diagrams.
-
-**Key Files**:
-
-- [src/lib/auth.ts](src/lib/auth.ts) - NextAuth configuration
-- [src/middleware.ts](src/middleware.ts) - Route protection
-- [src/components/auth/signin-form.tsx](src/components/auth/signin-form.tsx) - Sign in UI
-- [src/components/auth/signup-form.tsx](src/components/auth/signup-form.tsx) - Sign up UI
-
-### User Roles
+### Server vs Client Components
 
 ```typescript
-// Defined in src/types/user.ts and backend
-enum UserRole {
-  USER = 0, // Regular customer (browse, purchase, view orders)
-  ADMIN = 1 // Administrator (back-office access, manage products/categories)
+// Server Component (default) - data fetching, SEO
+export default async function Page() {
+  const products = await getProducts();
+  return <ProductGrid products={products} />;
+}
+
+// Client Component - interactivity, hooks
+"use client";
+export function SignInForm() {
+  const [isLoading, setIsLoading] = useState(false);
+  // ...
 }
 ```
 
-### Protected Routes
-
-| Route Pattern        | Access Level              | Middleware Logic                       |
-| -------------------- | ------------------------- | -------------------------------------- |
-| `/signin`, `/signup` | Public                    | No auth required                       |
-| `/` (homepage)       | Public                    | No auth required                       |
-| `/user/*`            | Authenticated users only  | Redirect to `/signin` if not logged in |
-| `/admin/*`           | Admin only (`role === 1`) | Redirect to `/` if not admin           |
-
-**Implementation**: [src/middleware.ts:4-43](src/middleware.ts#L4-L43)
-
-### Session Management
+### Form Pattern
 
 ```typescript
-// Access session in Server Components
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
+"use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { signInSchema, SignInData } from "@/lib/validations";
 
-const session = await getServerSession(authOptions);
-// session.user.id, session.user.role, session.accessToken
+export function SignInForm() {
+  const form = useForm<SignInData>({
+    resolver: zodResolver(signInSchema),
+    defaultValues: { email: "", password: "" },
+  });
 
-// Access session in Client Components
-import { useSession } from 'next-auth/react';
-
-const { data: session, status } = useSession();
-// status: "loading" | "authenticated" | "unauthenticated"
-```
-
----
-
-## 🌐 API Integration
-
-### API Client ([src/lib/api.ts](src/lib/api.ts))
-
-Centralized HTTP client with:
-
-- ✅ Automatic retry logic (exponential backoff)
-- ✅ Request timeout (30s default)
-- ✅ Error classification (NetworkError, TimeoutError, ValidationError, etc.)
-- ✅ Type-safe response handling
-- ✅ Environment-based URL configuration
-
-### API Functions
-
-#### Authentication
-
-```typescript
-// src/lib/api.ts
-signIn(data: SignInData): Promise<AuthResponse>
-signUp(data: SignUpData): Promise<AuthResponse>
-```
-
-#### Products
-
-```typescript
-getProducts(params?: GetProductsParams): Promise<Product[]>
-getProduct(id: string): Promise<Product>
-createProduct(data: FormData, token: string): Promise<Product>
-```
-
-#### Categories
-
-```typescript
-getCategories(): Promise<Category[]>
-getCategory(id: string): Promise<Category>
-createCategory(name: string, token: string): Promise<Category>
-```
-
-#### Utilities
-
-```typescript
-getProductImageUrl(productId: string): string
-checkAPIHealth(): Promise<{ healthy: boolean; latencyMs?: number; error?: string }>
-```
-
-### Backend API Endpoints
-
-| Endpoint             | Method | Auth  | Description                           |
-| -------------------- | ------ | ----- | ------------------------------------- |
-| `/auth/signin`       | POST   | No    | User login                            |
-| `/auth/signup`       | POST   | No    | User registration                     |
-| `/products`          | GET    | No    | List products (paginated, filterable) |
-| `/product/:id`       | GET    | No    | Get single product                    |
-| `/product/create`    | POST   | Admin | Create product (FormData with image)  |
-| `/product/photo/:id` | GET    | No    | Get product image                     |
-| `/categories`        | GET    | No    | List all categories                   |
-| `/category/:id`      | GET    | No    | Get single category                   |
-| `/category/create`   | POST   | Admin | Create category                       |
-
-### API Response Format
-
-Backend uses nested response wrapper:
-
-```typescript
-{
-  success: boolean,
-  data: T,           // Actual data
-  message?: string
-}
-```
-
-API client automatically unwraps `response.data` for convenience.
-
-### Error Handling
-
-Custom error classes in [src/types/errors.ts](src/types/errors.ts):
-
-```typescript
-NetworkError; // DNS, connection failure (retryable)
-TimeoutError; // Request timeout (retryable)
-ServerError; // 5xx responses (retryable)
-ClientError; // 4xx responses (non-retryable)
-ValidationError; // Zod validation failures (non-retryable)
-```
-
-**Retry Strategy**:
-
-- Max 3 attempts
-- Exponential backoff (1s → 2s → 4s)
-- Only retries 5xx, network, and timeout errors
-- Never retries 4xx or validation errors
-
----
-
-## 🎨 UI/UX Patterns
-
-### Component Architecture
-
-- **Server Components (default)**: Use for static content, data fetching, SEO
-- **Client Components (`"use client"`)**: Use for interactivity, hooks, browser APIs
-- **Composition Pattern**: Break down complex UIs into smaller, reusable components
-
-### Form Handling
-
-Standard pattern using React Hook Form + Zod:
-
-```typescript
-// Example: src/components/auth/signin-form.tsx:28-66
-const form = useForm<SignInInput>({
-  resolver: zodResolver(signInSchema), // Zod validation
-  defaultValues: { email: '', password: '' }
-});
-
-async function onSubmit(values: SignInInput) {
-  try {
-    await apiCall(values);
-    toast({ title: 'Success', description: '...' });
-    router.push('/destination');
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      // Handle validation errors
+  async function onSubmit(values: SignInData) {
+    try {
+      await signIn("credentials", values);
+      router.push("/user");
+    } catch (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
-    toast({
-      title: 'Error',
-      description: error.message,
-      variant: 'destructive'
-    });
   }
+
+  return <Form {...form}>{/* fields */}</Form>;
 }
 ```
 
-### Validation Schemas
-
-All schemas in [src/lib/validations.ts](src/lib/validations.ts):
-
-- `signInSchema` - Email + password (6+ chars)
-- `signUpSchema` - Name, email, password, optional about
-- `productSchema` - Name, description, price, category, quantity, shipping
-- `categorySchema` - Name (2+ chars)
-
-### Toast Notifications
+### Loading State
 
 ```typescript
-import { useToast } from '@/hooks/use-toast';
-
-const { toast } = useToast();
-
-toast({
-  title: 'Title',
-  description: 'Message',
-  variant: 'default' | 'destructive'
-});
-```
-
-### Loading States
-
-```typescript
-const [isLoading, setIsLoading] = useState(false)
+const [isLoading, setIsLoading] = useState(false);
 
 <Button disabled={isLoading}>
   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -347,56 +107,123 @@ const [isLoading, setIsLoading] = useState(false)
 </Button>
 ```
 
-### shadcn/ui Components
+## Auth & Routes
 
-Available components (see [src/components/ui/](src/components/ui/)):
+### User Roles
 
-- `Button`, `Input`, `Textarea`, `Select`
-- `Card`, `Badge`, `Avatar`, `Separator`
-- `Form`, `Label`, `Toast`, `Alert`
-- `Dialog`, `Dropdown Menu`, `Tabs`
-- `Table`, `Skeleton`
+```typescript
+enum UserRole {
+  USER = 0, // Customer
+  ADMIN = 1 // Administrator
+}
+```
 
-**Adding new components**:
+### Protected Routes (middleware.ts)
+
+| Route                     | Access        | Redirect    |
+| ------------------------- | ------------- | ----------- |
+| `/`, `/signin`, `/signup` | Public        | -           |
+| `/user/*`                 | Authenticated | → `/signin` |
+| `/admin/*`                | Admin only    | → `/`       |
+
+### Session Access
+
+```typescript
+// Server Component
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/lib/auth';
+const session = await getServerSession(authOptions);
+
+// Client Component
+import { useSession } from 'next-auth/react';
+const { data: session, status } = useSession();
+```
+
+## API Integration
+
+### API Client (src/lib/api.ts)
+
+```typescript
+import { signIn, signUp, getProducts, createProduct } from '@/lib/api';
+
+// Auth
+const auth = await signIn({ email, password });
+const user = await signUp({ name, email, password });
+
+// Products
+const products = await getProducts({ limit: 20, category: 'brakes' });
+const product = await getProduct(id);
+const newProduct = await createProduct(formData, token);
+
+// Categories
+const categories = await getCategories();
+```
+
+### Error Types
+
+```typescript
+NetworkError; // Connection failure (retryable)
+TimeoutError; // Request timeout (retryable)
+ServerError; // 5xx response (retryable)
+ClientError; // 4xx response (non-retryable)
+ValidationError; // Zod failure (non-retryable)
+```
+
+## UI Components (shadcn/ui)
 
 ```bash
-npx shadcn-ui@latest add [component-name]
+# Add new component
+npx shadcn-ui@latest add button card form input
 ```
+
+Available: `Button`, `Card`, `Form`, `Input`, `Select`, `Dialog`, `Toast`, `Table`, `Badge`, `Avatar`, `Skeleton`, etc.
+
+## Validation Schemas
+
+```typescript
+// src/lib/validations.ts
+import { z } from 'zod';
+
+export const signInSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6)
+});
+
+export const signUpSchema = z.object({
+  name: z.string().min(2).max(32),
+  email: z.string().email(),
+  password: z.string().min(8),
+  about: z.string().optional()
+});
+
+export const productSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  price: z.number().positive(),
+  category: z.string(),
+  quantity: z.number().int().nonnegative()
+});
+```
+
+## Environment Variables
+
+```bash
+# .env.local
+NEXT_PUBLIC_API_URL=http://localhost:8000/api
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=<openssl rand -base64 32>
+```
+
+## File Naming
+
+- Components: `kebab-case.tsx` (e.g., `signin-form.tsx`)
+- Pages: `page.tsx`, `layout.tsx`
+- Types: `kebab-case.ts`
+- Utils: `kebab-case.ts`
 
 ---
 
-## 🛠️ Development Workflow
-
-### Common Commands
-
-```bash
-npm run dev           # Start dev server (http://localhost:3000)
-npm run build         # Production build
-npm start             # Start production server
-npm run type-check    # TypeScript validation (no emit)
-npm run lint          # ESLint
-npm run format        # Prettier
-npm test              # Jest unit tests
-npm run test:e2e      # Playwright E2E tests
-```
-
-### Adding a New Feature
-
-1. **Define types** in `src/types/` (if new domain entities)
-2. **Add validation schema** in `src/lib/validations.ts` (if forms involved)
-3. **Create API functions** in `src/lib/api.ts` (if backend calls needed)
-4. **Build UI components** in `src/components/`
-5. **Create page** in `src/app/` (follow Next.js App Router conventions)
-6. **Update middleware** if route protection needed
-7. **Add tests** (unit tests in `__tests__/`, E2E in `e2e/`)
-
-### File Naming Conventions
-
-- **Components**: `kebab-case.tsx` (e.g., `signin-form.tsx`)
-- **Types**: `kebab-case.ts` (e.g., `next-auth.d.ts`)
-- **Utils/Lib**: `kebab-case.ts` (e.g., `api.ts`)
-- **Pages**: `page.tsx` (Next.js convention)
-- **Layouts**: `layout.tsx` (Next.js convention)
+See `AUTH_FLOW_DOCUMENTATION.md` for auth sequence diagrams.
 
 ### Code Style
 
