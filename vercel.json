@@ -1,8 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build -w packages/shared-types && npm run build -w apps/frontend",
-  "outputDirectory": "apps/frontend/.next",
-  "installCommand": "npm ci",
-  "framework": "nextjs",
-  "ignoreCommand": "git diff HEAD^ HEAD --quiet -- apps/frontend packages/shared-types package.json package-lock.json"
-}
