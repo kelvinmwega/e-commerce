@@ -32,9 +32,10 @@ const nextConfig: NextConfig = {
         pathname: '/test/**'
       }
     ]
-  },
-  // Enable standalone output for Docker deployment
-  output: 'standalone'
+  }
+  // Note: 'output: standalone' is NOT used for Vercel deployments
+  // Vercel handles the serverless bundling automatically
+  // Use 'standalone' only for Docker/self-hosted deployments
 };
 
 export default nextConfig;
