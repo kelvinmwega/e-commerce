@@ -587,17 +587,29 @@ jobs:
           # Note: NEXT_PUBLIC_* variables are baked in at build time
           # NEXTAUTH_SECRET needs to be available at runtime for auth API routes
           if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
-            DEPLOY_URL=$(vercel deploy --prebuilt --prod \
+            DEPLOY_OUTPUT=$(vercel deploy --prebuilt --prod \
               --token=$VERCEL_TOKEN \
               -e NEXTAUTH_SECRET="${{ secrets.NEXTAUTH_SECRET }}" \
               -e NEXT_PUBLIC_API_URL="${{ needs.deploy-backend.outputs.api_url }}" \
               2>&1)
           else
-            DEPLOY_URL=$(vercel deploy --prebuilt \
+            DEPLOY_OUTPUT=$(vercel deploy --prebuilt \
               --token=$VERCEL_TOKEN \
               -e NEXTAUTH_SECRET="${{ secrets.NEXTAUTH_SECRET }}" \
               -e NEXT_PUBLIC_API_URL="${{ needs.deploy-backend.outputs.api_url }}" \
               2>&1)
+          fi
+
+          echo "Deploy output:"
+          echo "$DEPLOY_OUTPUT"
+
+          # Extract the preview URL from the output (last https URL that's not Inspect)
+          DEPLOY_URL=$(echo "$DEPLOY_OUTPUT" | grep -oE 'https://[a-zA-Z0-9.-]+\.vercel\.app' | tail -1)
+
+          if [ -z "$DEPLOY_URL" ]; then
+            echo "❌ Failed to extract deployment URL"
+            echo "PREVIEW_URL=unknown" >> $GITHUB_OUTPUT
+            exit 1
           fi
 
           echo "PREVIEW_URL=${DEPLOY_URL}" >> $GITHUB_OUTPUT
