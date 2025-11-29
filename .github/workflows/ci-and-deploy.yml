@@ -571,26 +571,37 @@ jobs:
 
           echo "✅ Build completed successfully"
 
-      # Deploy pre-built project using GitHub Action
-      # Ref: https://github.com/BetaHuhn/deploy-to-vercel-action
+      # Deploy pre-built project using Vercel CLI
+      # Using CLI directly allows us to pass environment variables for runtime
       - name: Deploy to Vercel
         id: deploy
-        uses: BetaHuhn/deploy-to-vercel-action@v1
-        with:
-          # Authentication
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: ./apps/frontend
+        env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          # Monorepo configuration
-          WORKING_DIRECTORY: ./apps/frontend
-          # Deploy pre-built artifacts (skip Vercel's build step)
-          PREBUILT: true
-          # Environment targeting (production vs preview)
-          PRODUCTION: ${{ steps.set-env.outputs.environment == 'production' }}
-          # GitHub integration
-          GITHUB_DEPLOYMENT: true
-          CREATE_COMMENT: true
+        run: |
+          echo "🚀 Deploying pre-built project to Vercel..."
+
+          # Deploy with environment variables for runtime
+          # Note: NEXT_PUBLIC_* variables are baked in at build time
+          # NEXTAUTH_SECRET needs to be available at runtime for auth API routes
+          if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
+            DEPLOY_URL=$(vercel deploy --prebuilt --prod \
+              --token=$VERCEL_TOKEN \
+              -e NEXTAUTH_SECRET="${{ secrets.NEXTAUTH_SECRET }}" \
+              -e NEXT_PUBLIC_API_URL="${{ needs.deploy-backend.outputs.api_url }}" \
+              2>&1)
+          else
+            DEPLOY_URL=$(vercel deploy --prebuilt \
+              --token=$VERCEL_TOKEN \
+              -e NEXTAUTH_SECRET="${{ secrets.NEXTAUTH_SECRET }}" \
+              -e NEXT_PUBLIC_API_URL="${{ needs.deploy-backend.outputs.api_url }}" \
+              2>&1)
+          fi
+
+          echo "PREVIEW_URL=${DEPLOY_URL}" >> $GITHUB_OUTPUT
+          echo "✅ Deployed to: ${DEPLOY_URL}"
 
       # Deployment summary
       - name: Frontend Deployment Summary
@@ -612,10 +623,9 @@ jobs:
           echo "| **Environment** | \`${{ steps.set-env.outputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Branch** | \`${{ github.ref_name }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Commit** | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Deployment ID** | \`${{ steps.deploy.outputs.DEPLOYMENT_ID }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### ℹ️ Configuration" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ API URL: Configured from backend deployment output via BUILD_ENV" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Auth Secret: Configured from GitHub Secrets via BUILD_ENV" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Deployment Method: GitHub Action (BetaHuhn/deploy-to-vercel-action@v1)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ API URL: Configured from backend deployment output" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Auth Secret: Configured from GitHub Secrets via Vercel CLI -e flag" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Deployment Method: Vercel CLI with --prebuilt flag" >> $GITHUB_STEP_SUMMARY
