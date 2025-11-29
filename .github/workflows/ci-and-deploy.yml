@@ -561,6 +561,20 @@ jobs:
 
       # Deploy pre-built project using GitHub Action
       # Ref: https://github.com/BetaHuhn/deploy-to-vercel-action
+      # Set Vercel runtime environment variables
+      - name: Set Vercel Environment Variables
+        working-directory: ./apps/frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          echo "🔧 Setting runtime environment variables in Vercel..."
+
+          # Remove existing NEXTAUTH_SECRET if it exists, then add it
+          vercel env rm NEXTAUTH_SECRET ${{ steps.set-env.outputs.environment }} --yes --token=$VERCEL_TOKEN 2>/dev/null || true
+          echo "${{ secrets.NEXTAUTH_SECRET }}" | vercel env add NEXTAUTH_SECRET ${{ steps.set-env.outputs.environment }} --token=$VERCEL_TOKEN
+
+          echo "✅ Environment variables configured for ${{ steps.set-env.outputs.environment }}"
+
       - name: Deploy to Vercel
         id: deploy
         uses: BetaHuhn/deploy-to-vercel-action@v1
