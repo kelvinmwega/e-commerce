@@ -102,12 +102,16 @@ function validateEnv() {
   }
 
   // Runtime validation: Ensure NEXTAUTH_SECRET exists in production
+  // Note: We log a warning instead of throwing to allow the app to load
+  // NextAuth will handle the missing secret and provide its own error
   if (isProduction && !serverEnv.data.NEXTAUTH_SECRET) {
-    console.error('❌ NEXTAUTH_SECRET is required in production but not set!');
-    console.error(
+    console.warn('⚠️ NEXTAUTH_SECRET is not set in production!');
+    console.warn(
       'Set it in Vercel Dashboard: Settings → Environment Variables'
     );
-    throw new Error('NEXTAUTH_SECRET is required in production');
+    console.warn(
+      'Authentication features will not work until this is configured.'
+    );
   }
 
   return {
