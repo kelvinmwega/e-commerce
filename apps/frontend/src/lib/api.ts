@@ -260,6 +260,108 @@ export async function createCategory(
   });
 }
 
+export async function updateCategory(
+  id: string,
+  name: string,
+  token: string
+): Promise<Category> {
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Category;
+    message: string;
+  }>(`/categories/${id}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ name })
+  });
+  return response.data;
+}
+
+export async function deleteCategory(id: string, token: string): Promise<void> {
+  await fetchAPI<{ success: boolean; message: string }>(`/categories/${id}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+}
+
+// ===== PRODUCTS CRUD API =====
+
+export interface CreateProductData {
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  quantity: number;
+  shipping?: boolean;
+  imageBase64?: string;
+}
+
+export async function createProductJSON(
+  data: CreateProductData,
+  token: string
+): Promise<Product> {
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Product;
+    message: string;
+  }>('/product/create', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify(data)
+  });
+  return response.data;
+}
+
+export async function updateProduct(
+  id: string,
+  data: Partial<CreateProductData>,
+  token: string
+): Promise<Product> {
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Product;
+    message: string;
+  }>(`/products/${id}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify(data)
+  });
+  return response.data;
+}
+
+export async function deleteProduct(id: string, token: string): Promise<void> {
+  await fetchAPI<{ success: boolean; message: string }>(`/products/${id}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+}
+
+// ===== USERS API (Placeholder) =====
+
+// TODO: Implement when backend endpoint exists
+export async function getUsers(): Promise<never[]> {
+  console.warn('getUsers API not implemented yet');
+  return [];
+}
+
+// ===== ORDERS API (Placeholder) =====
+
+// TODO: Implement when backend endpoint exists
+export async function getOrders(): Promise<never[]> {
+  console.warn('getOrders API not implemented yet');
+  return [];
+}
+
 // ===== UTILITY FUNCTIONS =====
 
 export function getProductImageUrl(productId: string): string {
