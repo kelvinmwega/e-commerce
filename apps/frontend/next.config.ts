@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import type { NextConfig } from 'next';
 
 // Build-time logging to verify environment variables
@@ -27,7 +28,7 @@ const nextConfig: NextConfig = {
       // AWS production API
       {
         protocol: 'https',
-        hostname: 'hjddumznnd.execute-api.us-east-1.amazonaws.com',
+        hostname: '5wqfnhj1z0.execute-api.us-east-1.amazonaws.com/test',
         pathname: '/test/**'
       }
     ]

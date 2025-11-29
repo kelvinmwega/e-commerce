@@ -170,7 +170,7 @@ export function CategoriesTable({ categories }: CategoriesTableProps) {
 
       <AlertDialog
         open={!!deletingCategory}
-        onOpenChange={open => !open && setDeletingCategory(null)}
+        onOpenChange={(open: boolean) => !open && setDeletingCategory(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>

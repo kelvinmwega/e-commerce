@@ -74,8 +74,7 @@ jobs:
             node_modules
             apps/frontend/node_modules
             packages/*/node_modules
-          key:
-            npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          key: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
           restore-keys: |
             npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-
 
@@ -107,8 +106,7 @@ jobs:
         with:
           path: |
             apps/frontend/.next/cache
-          key:
-            nextjs-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{
+          key: nextjs-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{
             hashFiles('apps/frontend/package-lock.json') }}-${{ hashFiles('apps/frontend/**/*.js',
             'apps/frontend/**/*.jsx', 'apps/frontend/**/*.ts', 'apps/frontend/**/*.tsx') }}
           restore-keys: |

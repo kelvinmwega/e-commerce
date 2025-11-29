@@ -14,4 +14,4 @@ yarn.lock
 *.min.css
 .git
 .husky
-.github
+.github/*

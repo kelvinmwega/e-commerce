@@ -185,7 +185,7 @@ export function ProductsTable({ products, categories }: ProductsTableProps) {
 
       <AlertDialog
         open={!!deletingProduct}
-        onOpenChange={open => !open && setDeletingProduct(null)}
+        onOpenChange={(open: boolean) => !open && setDeletingProduct(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
