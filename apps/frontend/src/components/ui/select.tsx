@@ -39,8 +39,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
 );
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 
-interface SelectScrollButtonProps
-  extends React.HTMLAttributes<HTMLDivElement> {}
+type SelectScrollButtonProps = React.HTMLAttributes<HTMLDivElement>;
 
 const SelectScrollUpButton = React.forwardRef<
   HTMLDivElement,
@@ -116,7 +115,7 @@ const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
 );
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
-interface SelectLabelProps extends React.HTMLAttributes<HTMLDivElement> {}
+type SelectLabelProps = React.HTMLAttributes<HTMLDivElement>;
 
 const SelectLabel = React.forwardRef<HTMLDivElement, SelectLabelProps>(
   ({ className, ...props }, ref) => (
@@ -159,7 +158,7 @@ const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
 );
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
-interface SelectSeparatorProps extends React.HTMLAttributes<HTMLDivElement> {}
+type SelectSeparatorProps = React.HTMLAttributes<HTMLDivElement>;
 
 const SelectSeparator = React.forwardRef<HTMLDivElement, SelectSeparatorProps>(
   ({ className, ...props }, ref) => (

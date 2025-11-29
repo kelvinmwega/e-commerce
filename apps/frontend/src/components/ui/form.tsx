@@ -107,7 +107,7 @@ const FormLabel = React.forwardRef<HTMLLabelElement, FormLabelProps>(
 );
 FormLabel.displayName = 'FormLabel';
 
-interface FormControlProps extends React.HTMLAttributes<HTMLElement> {}
+type FormControlProps = React.HTMLAttributes<HTMLElement>;
 
 const FormControl = React.forwardRef<HTMLElement, FormControlProps>(
   ({ ...props }, ref) => {

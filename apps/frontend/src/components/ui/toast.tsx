@@ -8,7 +8,7 @@ import { Cross2Icon } from '@radix-ui/react-icons';
 
 const ToastProvider = ToastPrimitives.Provider;
 
-interface ToastViewportProps extends React.HTMLAttributes<HTMLOListElement> {}
+type ToastViewportProps = React.HTMLAttributes<HTMLOListElement>;
 
 const ToastViewport = React.forwardRef<HTMLOListElement, ToastViewportProps>(
   ({ className, ...props }, ref) => (
@@ -78,7 +78,7 @@ const ToastAction = React.forwardRef<HTMLButtonElement, ToastActionProps>(
 );
 ToastAction.displayName = ToastPrimitives.Action.displayName;
 
-interface ToastCloseProps extends React.HTMLAttributes<HTMLButtonElement> {}
+type ToastCloseProps = React.HTMLAttributes<HTMLButtonElement>;
 
 const ToastClose = React.forwardRef<HTMLButtonElement, ToastCloseProps>(
   ({ className, ...props }, ref) => (
@@ -97,7 +97,7 @@ const ToastClose = React.forwardRef<HTMLButtonElement, ToastCloseProps>(
 );
 ToastClose.displayName = ToastPrimitives.Close.displayName;
 
-interface ToastTitleProps extends React.HTMLAttributes<HTMLDivElement> {}
+type ToastTitleProps = React.HTMLAttributes<HTMLDivElement>;
 
 const ToastTitle = React.forwardRef<HTMLDivElement, ToastTitleProps>(
   ({ className, ...props }, ref) => (
@@ -110,7 +110,7 @@ const ToastTitle = React.forwardRef<HTMLDivElement, ToastTitleProps>(
 );
 ToastTitle.displayName = ToastPrimitives.Title.displayName;
 
-interface ToastDescriptionProps extends React.HTMLAttributes<HTMLDivElement> {}
+type ToastDescriptionProps = React.HTMLAttributes<HTMLDivElement>;
 
 const ToastDescription = React.forwardRef<
   HTMLDivElement,

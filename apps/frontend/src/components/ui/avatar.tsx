@@ -5,7 +5,7 @@ import * as AvatarPrimitive from '@radix-ui/react-avatar';
 
 import { cn } from '@/lib/utils';
 
-interface AvatarProps extends React.HTMLAttributes<HTMLSpanElement> {}
+type AvatarProps = React.HTMLAttributes<HTMLSpanElement>;
 
 const Avatar = React.forwardRef<HTMLSpanElement, AvatarProps>(
   ({ className, ...props }, ref) => (
@@ -21,7 +21,7 @@ const Avatar = React.forwardRef<HTMLSpanElement, AvatarProps>(
 );
 Avatar.displayName = AvatarPrimitive.Root.displayName;
 
-interface AvatarImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {}
+type AvatarImageProps = React.ImgHTMLAttributes<HTMLImageElement>;
 
 const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
   ({ className, ...props }, ref) => (
