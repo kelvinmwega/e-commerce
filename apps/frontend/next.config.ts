@@ -16,6 +16,8 @@ console.log(
 console.log('');
 
 const nextConfig: NextConfig = {
+  // Transpile local monorepo packages for proper bundling
+  transpilePackages: ['@car-parts/shared-types'],
   images: {
     remotePatterns: [
       // Local development API
