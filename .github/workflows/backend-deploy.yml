@@ -11,12 +11,12 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Environment to deploy (test or prod)"
+        description: "Environment to deploy (test or Production)"
         required: true
         type: choice
         options:
           - test
-          - prod
+          - Production
         default: test
       skip_tests:
         description: "Skip tests (for emergency deployments)"

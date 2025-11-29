@@ -34,12 +34,12 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Environment to destroy (test or prod)"
+        description: "Environment to destroy (test or Production)"
         required: true
         type: choice
         options:
           - test
-          - prod
+          - Production
       destroy_backend:
         description: "Destroy backend infrastructure (AWS)"
         required: true
@@ -104,7 +104,7 @@ jobs:
           echo "  - Secrets Manager secrets"
           echo "  - MongoDB Atlas cluster"
           echo ""
-          if [ "${{ github.event.inputs.environment }}" == "prod" ]; then
+          if [ "${{ github.event.inputs.environment }}" == "Production" ]; then
             echo "⚠️  WARNING: PRODUCTION ENVIRONMENT"
             echo "⚠️  This will delete production data!"
             echo ""

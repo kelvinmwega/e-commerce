@@ -268,7 +268,7 @@ jobs:
           fi
 
   # ============================================================================
-  # DEPLOYMENT JOBS (only run on push to main/develop after CI passes)
+  # DEPLOYMENT JOBS (only run on push to main/develop or PR to develop after CI passes)
   # ============================================================================
 
   # Deploy backend to AWS
@@ -276,14 +276,14 @@ jobs:
     name: Deploy Backend to ${{ github.ref == 'refs/heads/main' && 'Production' || 'Test' }}
     runs-on: ubuntu-latest
     needs: [build-shared, test-backend]
-    if:
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref ==
-      'refs/heads/develop')
+    if: |
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')) ||
+      (github.event_name == 'pull_request' && github.base_ref == 'develop')
     outputs:
       api_url: ${{ steps.outputs.outputs.api_url }}
       environment: ${{ steps.set-env.outputs.environment }}
     environment:
-      name: ${{ github.ref == 'refs/heads/main' && 'prod' || 'test' }}
+      name: ${{ github.ref == 'refs/heads/main' && 'Production' || 'test' }}
       url: ${{ steps.outputs.outputs.api_url }}
 
     steps:
@@ -293,7 +293,7 @@ jobs:
           echo "  AUTOMATIC DEPLOYMENT"
           echo "=========================================="
           echo "Branch: ${{ github.ref_name }}"
-          echo "Environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'test' }}"
+          echo "Environment: ${{ github.ref == 'refs/heads/main' && 'Production' || 'test' }}"
           echo "Commit: ${{ github.sha }}"
           echo "=========================================="
 
@@ -469,9 +469,9 @@ jobs:
     name: Deploy Frontend to ${{ github.ref == 'refs/heads/main' && 'Production' || 'Preview' }}
     runs-on: ubuntu-latest
     needs: [build-shared, test-frontend, deploy-backend]
-    if:
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref ==
-      'refs/heads/develop')
+    if: |
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')) ||
+      (github.event_name == 'pull_request' && github.base_ref == 'develop')
     outputs:
       deployment_url: ${{ steps.deploy.outputs.PREVIEW_URL }}
       environment: ${{ steps.set-env.outputs.environment }}
