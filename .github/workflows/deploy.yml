@@ -377,8 +377,9 @@ jobs:
           TASK_FAMILY="carparts-frontend-${ENV}"
           IMAGE="${{ steps.ecr.outputs.registry }}/carparts-frontend-${ENV}:${{ github.sha }}"
 
-          # Fetch current task definition and swap image to the newly pushed SHA-tagged image.
-          # This avoids the :latest race condition where ECS starts tasks before the image is available.
+          # Fetch current task definition, swap image to the newly pushed SHA-tagged image,
+          # and ensure the container health check uses BusyBox-compatible wget flags.
+          # Alpine's BusyBox wget does not support --spider, --no-verbose, or --tries.
           TASK_DEF=$(aws ecs describe-task-definition \
             --task-definition ${TASK_FAMILY} \
             --query 'taskDefinition' \
@@ -387,7 +388,9 @@ jobs:
           UPDATED_TASK_DEF=$(echo "${TASK_DEF}" | jq \
             --arg IMAGE "${IMAGE}" \
             'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) |
-             .containerDefinitions[0].image = $IMAGE')
+             .containerDefinitions[0].image = $IMAGE |
+             .containerDefinitions[0].healthCheck.command = ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"] |
+             .containerDefinitions[0].environment = ([.containerDefinitions[0].environment[] | select(.name != "HOSTNAME")] + [{"name": "HOSTNAME", "value": "0.0.0.0"}])')
 
           # Register new task definition revision pinned to this commit's immutable SHA image
           NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
