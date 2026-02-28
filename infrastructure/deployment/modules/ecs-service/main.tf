@@ -153,26 +153,8 @@ resource "aws_ecs_service" "frontend" {
   health_check_grace_period_seconds = 60
   enable_execute_command            = var.enable_ecs_exec
 
-  deployment_configuration {
-    strategy             = var.deployment_strategy
-    bake_time_in_minutes = var.deployment_strategy != "ROLLING" ? var.deployment_bake_time_minutes : null
-
-    dynamic "canary_configuration" {
-      for_each = var.deployment_strategy == "CANARY" ? [1] : []
-      content {
-        canary_percent              = var.canary_percent
-        canary_bake_time_in_minutes = var.canary_bake_time_minutes
-      }
-    }
-
-    dynamic "linear_configuration" {
-      for_each = var.deployment_strategy == "LINEAR" ? [1] : []
-      content {
-        step_percent              = var.linear_step_percent
-        step_bake_time_in_minutes = var.linear_step_bake_time_minutes
-      }
-    }
-  }
+  deployment_maximum_percent         = 200
+  deployment_minimum_healthy_percent = 100
 
   deployment_circuit_breaker {
     enable   = true

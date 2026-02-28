@@ -116,46 +116,6 @@ variable "enable_ecs_exec" {
   default     = false
 }
 
-variable "deployment_strategy" {
-  description = "ECS deployment strategy: ROLLING, BLUE_GREEN, LINEAR, or CANARY"
-  type        = string
-  default     = "ROLLING"
-  validation {
-    condition     = contains(["ROLLING", "BLUE_GREEN", "LINEAR", "CANARY"], var.deployment_strategy)
-    error_message = "deployment_strategy must be one of: ROLLING, BLUE_GREEN, LINEAR, CANARY."
-  }
-}
-
-variable "deployment_bake_time_minutes" {
-  description = "Minutes to wait after full rollout before completing deployment (BLUE_GREEN, LINEAR, CANARY)"
-  type        = number
-  default     = 10
-}
-
-variable "canary_percent" {
-  description = "Percentage of tasks to shift in the canary phase (CANARY strategy only)"
-  type        = number
-  default     = 10
-}
-
-variable "canary_bake_time_minutes" {
-  description = "Minutes to observe the canary before proceeding to full rollout"
-  type        = number
-  default     = 5
-}
-
-variable "linear_step_percent" {
-  description = "Percentage of tasks to shift per step (LINEAR strategy only)"
-  type        = number
-  default     = 25
-}
-
-variable "linear_step_bake_time_minutes" {
-  description = "Minutes to bake between each linear step"
-  type        = number
-  default     = 5
-}
-
 variable "log_retention_days" {
   description = "CloudWatch log retention in days"
   type        = number

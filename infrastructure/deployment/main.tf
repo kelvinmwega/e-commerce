@@ -476,13 +476,6 @@ module "ecs_service" {
   enable_ecs_exec       = var.environment != "prod"
   log_retention_days    = var.log_retention_days
 
-  # Deployment strategy: CANARY in prod (10% → bake 5min → 100% → bake 15min),
-  # ROLLING in test (fast iteration, single task, no need for gradual rollout)
-  deployment_strategy          = var.environment == "prod" ? "CANARY" : "ROLLING"
-  deployment_bake_time_minutes = 15
-  canary_percent               = 10
-  canary_bake_time_minutes     = 5
-
   secrets      = []
   secrets_arns = [module.security.secret_arns["jwt_secret"]]
 
