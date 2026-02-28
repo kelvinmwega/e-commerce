@@ -17,29 +17,28 @@
 - **Pull request** to `main`, `develop` → CI only
 - **Manual** (`workflow_dispatch`) → select environment, component, skip_tests
 
-### Job Flow
+### Job Flow (Sequential)
 
 ```
-build-shared              # Build @car-parts/shared-types
-    ↓
-┌───┴───┐
-│       │
-ci-backend    ci-frontend     # Parallel: lint, test, type-check, build
-│       │
-└───┬───┘
-    ↓
-deploy-backend                # Terraform plan + apply (main/develop or manual)
-    ↓
-deploy-frontend               # Docker → ECR → ECS Fargate (main/develop or manual)
+1. build-shared       # Build @car-parts/shared-types, resolve env
+       ↓
+2. ci-backend         # Lint, test, type-check, build lambdas
+       ↓
+3. ci-frontend        # Lint, test, type-check, build Next.js
+       ↓
+4. deploy-infra       # Terraform plan + apply (skipped for PRs)
+       ↓
+5. deploy-frontend    # Docker → ECR → ECS Fargate (skipped for PRs)
+       ↓
+6. summary            # Health checks, URLs, deploy status
 ```
 
 ### Manual Dispatch Inputs
 
-| Input        | Options                    | Default |
-| ------------ | -------------------------- | ------- |
-| environment  | `test` / `prod`            | test    |
-| component    | `all` / `backend` / `frontend` | all |
-| skip_tests   | boolean                    | false   |
+| Input        | Options         | Default |
+| ------------ | --------------- | ------- |
+| environment  | `test` / `prod` | test    |
+| skip_tests   | boolean         | false   |
 
 ### Environment Resolution
 
@@ -47,6 +46,8 @@ deploy-frontend               # Docker → ECR → ECS Fargate (main/develop or 
 | --------- | ----------- |
 | `main`    | `prod`      |
 | `develop` | `test`      |
+| `feat/*`  | `test`      |
+| PR        | `test` (CI only, no deploy) |
 | Manual    | User choice |
 
 ## Destroy Pipeline (`destroy.yml`)

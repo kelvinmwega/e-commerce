@@ -2,7 +2,7 @@ name: CI and Deploy
 
 on:
   push:
-    branches: [main, develop, "feature/**"]
+    branches: [main, develop, "feat/**"]
     paths:
       - "apps/**"
       - "packages/**"
@@ -31,20 +31,14 @@ on:
           - test
           - prod
         default: test
-      component:
-        description: "What to deploy"
-        required: true
-        type: choice
-        options:
-          - all
-          - backend
-          - frontend
-        default: all
       skip_tests:
         description: "Skip tests (emergency only)"
         required: false
         type: boolean
         default: false
+
+# main → prod | develop/feat/* → test
+# PRs run CI only, pushes and manual triggers also deploy
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -61,14 +55,19 @@ env:
   CACHE_VERSION: v1
 
 # ──────────────────────────────────────────────
-# Jobs
+# Sequential pipeline:
+#   build-shared → ci-backend → ci-frontend
+#     → deploy-infra → deploy-frontend → summary
 # ──────────────────────────────────────────────
 
 jobs:
-  # ── Shared types (dependency for both apps) ──
+  # ── 1. Build shared types ──
   build-shared:
-    name: Build Shared Types
+    name: "1. Build Shared Types"
     runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.env.outputs.environment }}
+      should_deploy: ${{ steps.env.outputs.should_deploy }}
     steps:
       - uses: actions/checkout@v4
 
@@ -103,15 +102,30 @@ jobs:
           path: packages/shared-types/dist/
           retention-days: 1
 
-  # ── Backend CI ──
+      - name: Resolve environment and deploy flag
+        id: env
+        run: |
+          # Environment: main → prod, everything else → test
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "environment=prod" >> $GITHUB_OUTPUT
+          else
+            echo "environment=test" >> $GITHUB_OUTPUT
+          fi
+
+          # Deploy: push and manual trigger only (not PRs)
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "should_deploy=false" >> $GITHUB_OUTPUT
+          else
+            echo "should_deploy=true" >> $GITHUB_OUTPUT
+          fi
+
+  # ── 2. Backend CI ──
   ci-backend:
-    name: "CI: Backend"
+    name: "2. CI Backend"
     runs-on: ubuntu-latest
     needs: build-shared
-    if: >-
-      github.event_name != 'workflow_dispatch' ||
-      github.event.inputs.component != 'frontend'
-
     steps:
       - uses: actions/checkout@v4
 
@@ -167,15 +181,11 @@ jobs:
             apps/backend/dist/lambdas/*.zip
           retention-days: 1
 
-  # ── Frontend CI ──
+  # ── 3. Frontend CI ──
   ci-frontend:
-    name: "CI: Frontend"
+    name: "3. CI Frontend"
     runs-on: ubuntu-latest
-    needs: build-shared
-    if: >-
-      github.event_name != 'workflow_dispatch' ||
-      github.event.inputs.component != 'backend'
-
+    needs: ci-backend
     steps:
       - uses: actions/checkout@v4
 
@@ -229,34 +239,21 @@ jobs:
           NEXTAUTH_SECRET: build-time-secret-for-ci-validation-only-min-32-chars
         run: npm run build
 
-  # ── Deploy Backend (Terraform) ──
-  deploy-backend:
-    name: "Deploy: Backend → ${{ github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'test') }}"
+  # ── 4. Deploy Infrastructure (Terraform) ──
+  deploy-infra:
+    name: "4. Deploy Infra → ${{ needs.build-shared.outputs.environment }}"
     runs-on: ubuntu-latest
-    needs: ci-backend
-    if: >-
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')) ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.component != 'frontend')
+    needs: [build-shared, ci-frontend]
+    if: needs.build-shared.outputs.should_deploy == 'true'
     outputs:
       api_url: ${{ steps.outputs.outputs.api_url }}
-      environment: ${{ steps.env.outputs.environment }}
+      environment: ${{ needs.build-shared.outputs.environment }}
     environment:
-      name: ${{ github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'test') }}
+      name: ${{ needs.build-shared.outputs.environment }}
       url: ${{ steps.outputs.outputs.api_url }}
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Resolve environment
-        id: env
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
-          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "environment=prod" >> $GITHUB_OUTPUT
-          else
-            echo "environment=test" >> $GITHUB_OUTPUT
-          fi
 
       - uses: actions/download-artifact@v4
         with:
@@ -291,7 +288,7 @@ jobs:
 
       - name: Terraform Init
         working-directory: ./infrastructure/deployment
-        run: terraform init -upgrade=false -reconfigure -backend-config="key=car-parts-${{ steps.env.outputs.environment }}.tfstate"
+        run: terraform init -upgrade=false -reconfigure -backend-config="key=car-parts-${{ needs.build-shared.outputs.environment }}.tfstate"
 
       - name: Terraform Validate
         working-directory: ./infrastructure/deployment
@@ -300,31 +297,31 @@ jobs:
       - name: Terraform Plan
         working-directory: ./infrastructure/deployment
         env:
-          TF_VAR_environment: ${{ steps.env.outputs.environment }}
+          TF_VAR_environment: ${{ needs.build-shared.outputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
           TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
-        run: terraform plan -var-file="environments/${{ steps.env.outputs.environment }}.tfvars"
+        run: terraform plan -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars"
 
       - name: Cleanup Secrets Manager
         working-directory: ./infrastructure/deployment
         continue-on-error: true
         run: |
           chmod +x scripts/cleanup-secrets.sh
-          bash scripts/cleanup-secrets.sh carparts ${{ steps.env.outputs.environment }} ${{ env.AWS_REGION }}
+          bash scripts/cleanup-secrets.sh carparts ${{ needs.build-shared.outputs.environment }} ${{ env.AWS_REGION }}
 
       - name: Terraform Apply
         working-directory: ./infrastructure/deployment
         env:
-          TF_VAR_environment: ${{ steps.env.outputs.environment }}
+          TF_VAR_environment: ${{ needs.build-shared.outputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
           TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
-        run: terraform apply -auto-approve -parallelism=10 -var-file="environments/${{ steps.env.outputs.environment }}.tfvars"
+        run: terraform apply -auto-approve -parallelism=10 -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars"
 
       - name: Get Terraform outputs
         id: outputs
@@ -333,64 +330,19 @@ jobs:
           API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
           echo "api_url=${API_URL}" >> $GITHUB_OUTPUT
 
-      - name: Health check
-        id: health
-        continue-on-error: true
-        run: |
-          sleep 5
-          HEALTH_URL="${{ steps.outputs.outputs.api_url }}/health"
-          for i in 1 2 3; do
-            HTTP_CODE=$(curl -s -o /tmp/health.json -w "%{http_code}" "${HEALTH_URL}" || echo "000")
-            if [ "$HTTP_CODE" = "200" ]; then
-              echo "status=healthy" >> $GITHUB_OUTPUT
-              cat /tmp/health.json | jq '.' 2>/dev/null || cat /tmp/health.json
-              exit 0
-            fi
-            echo "Attempt ${i}/3 failed (HTTP ${HTTP_CODE})"
-            [ $i -lt 3 ] && sleep 5
-          done
-          echo "status=unhealthy" >> $GITHUB_OUTPUT
-          exit 1
-
-      - name: Summary
-        if: always()
-        run: |
-          HEALTH="${{ steps.health.outputs.status || 'unknown' }}"
-          echo "## Backend Deployment" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Environment** | \`${{ steps.env.outputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Branch** | \`${{ github.ref_name }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Health** | ${HEALTH} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **API URL** | ${{ steps.outputs.outputs.api_url }} |" >> $GITHUB_STEP_SUMMARY
-
-  # ── Deploy Frontend (Docker → ECR → ECS) ──
+  # ── 5. Deploy Frontend (Docker → ECR → ECS) ──
   deploy-frontend:
-    name: "Deploy: Frontend → ${{ github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'test') }}"
+    name: "5. Deploy Frontend → ${{ needs.build-shared.outputs.environment }}"
     runs-on: ubuntu-latest
-    needs: [ci-frontend, deploy-backend]
-    if: >-
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')) ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.component != 'backend')
+    needs: [build-shared, deploy-infra]
+    if: needs.build-shared.outputs.should_deploy == 'true'
     outputs:
       frontend_url: ${{ steps.info.outputs.frontend_url }}
     environment:
-      name: ${{ needs.deploy-backend.outputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'test') }}
+      name: ${{ needs.build-shared.outputs.environment }}
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Resolve environment
-        id: env
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
-          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "environment=prod" >> $GITHUB_OUTPUT
-          else
-            echo "environment=test" >> $GITHUB_OUTPUT
-          fi
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -416,47 +368,111 @@ jobs:
           file: ./apps/frontend/Dockerfile
           push: true
           tags: |
-            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ steps.env.outputs.environment }}:${{ github.sha }}
-            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ steps.env.outputs.environment }}:latest
+            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ needs.deploy-backend.outputs.api_url }}
+            NEXT_PUBLIC_API_URL=${{ needs.deploy-infra.outputs.api_url }}
 
       - name: Deploy to ECS
         run: |
-          CLUSTER="carparts-frontend-${{ steps.env.outputs.environment }}"
-          SERVICE="carparts-frontend-${{ steps.env.outputs.environment }}"
+          CLUSTER="carparts-frontend-${{ needs.build-shared.outputs.environment }}"
+          SERVICE="carparts-frontend-${{ needs.build-shared.outputs.environment }}"
 
           aws ecs update-service --cluster ${CLUSTER} --service ${SERVICE} --force-new-deployment --no-cli-pager
           echo "Waiting for ECS service to stabilize..."
           aws ecs wait services-stable --cluster ${CLUSTER} --services ${SERVICE}
 
       - name: Invalidate CloudFront cache
-        if: steps.env.outputs.environment == 'prod'
+        if: needs.build-shared.outputs.environment == 'prod'
         continue-on-error: true
         run: |
           DIST_ID="${{ secrets.CLOUDFRONT_DISTRIBUTION_ID_PROD }}"
           [ -n "${DIST_ID}" ] && aws cloudfront create-invalidation --distribution-id ${DIST_ID} --paths "/*" --no-cli-pager
 
-      - name: Get deployment info
+      - name: Get frontend URL
         id: info
         run: |
           ALB_DNS=$(aws elbv2 describe-load-balancers \
-            --names "carparts-fe-${{ steps.env.outputs.environment }}" \
+            --names "carparts-fe-${{ needs.build-shared.outputs.environment }}" \
             --query 'LoadBalancers[0].DNSName' \
             --output text 2>/dev/null || echo "pending")
           echo "frontend_url=http://${ALB_DNS}" >> $GITHUB_OUTPUT
 
-      - name: Summary
-        if: always()
+  # ── 6. Summary ──
+  summary:
+    name: "6. Summary"
+    runs-on: ubuntu-latest
+    needs: [build-shared, deploy-infra, deploy-frontend]
+    if: always() && needs.build-shared.outputs.should_deploy == 'true'
+
+    steps:
+      - name: Health checks
+        id: health
         run: |
-          echo "## Frontend Deployment" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Environment** | \`${{ steps.env.outputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Platform** | AWS ECS Fargate |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Image** | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Frontend URL** | ${{ steps.info.outputs.frontend_url }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **API URL** | ${{ needs.deploy-backend.outputs.api_url }} |" >> $GITHUB_STEP_SUMMARY
+          API_URL="${{ needs.deploy-infra.outputs.api_url }}"
+          FRONTEND_URL="${{ needs.deploy-frontend.outputs.frontend_url }}"
+
+          # Backend health check
+          BACKEND_STATUS="unknown"
+          if [ -n "${API_URL}" ] && [ "${API_URL}" != "N/A" ]; then
+            sleep 3
+            for i in 1 2 3; do
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/health" || echo "000")
+              if [ "$HTTP_CODE" = "200" ]; then
+                BACKEND_STATUS="healthy"
+                break
+              fi
+              echo "Backend attempt ${i}/3 → HTTP ${HTTP_CODE}"
+              [ $i -lt 3 ] && sleep 5
+            done
+            [ "$BACKEND_STATUS" != "healthy" ] && BACKEND_STATUS="unhealthy"
+          fi
+          echo "backend=${BACKEND_STATUS}" >> $GITHUB_OUTPUT
+
+          # Frontend health check
+          FRONTEND_STATUS="unknown"
+          if [ -n "${FRONTEND_URL}" ] && [ "${FRONTEND_URL}" != "http://pending" ]; then
+            for i in 1 2 3; do
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${FRONTEND_URL}" || echo "000")
+              if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "302" ]; then
+                FRONTEND_STATUS="healthy"
+                break
+              fi
+              echo "Frontend attempt ${i}/3 → HTTP ${HTTP_CODE}"
+              [ $i -lt 3 ] && sleep 5
+            done
+            [ "$FRONTEND_STATUS" != "healthy" ] && FRONTEND_STATUS="unhealthy"
+          fi
+          echo "frontend=${FRONTEND_STATUS}" >> $GITHUB_OUTPUT
+
+      - name: Deployment summary
+        run: |
+          ENV="${{ needs.build-shared.outputs.environment }}"
+          API_URL="${{ needs.deploy-infra.outputs.api_url }}"
+          FRONTEND_URL="${{ needs.deploy-frontend.outputs.frontend_url }}"
+          BACKEND_HEALTH="${{ steps.health.outputs.backend }}"
+          FRONTEND_HEALTH="${{ steps.health.outputs.frontend }}"
+
+          # Status emoji
+          [ "$BACKEND_HEALTH" = "healthy" ] && BE_ICON="pass" || BE_ICON="fail"
+          [ "$FRONTEND_HEALTH" = "healthy" ] && FE_ICON="pass" || FE_ICON="fail"
+          [ "${{ needs.deploy-infra.result }}" = "success" ] && [ "${{ needs.deploy-frontend.result }}" = "success" ] && OVERALL="Deployment Successful" || OVERALL="Deployment Had Issues"
+
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          # ${OVERALL}
+
+          | Service | URL | Health | Deploy |
+          |---------|-----|--------|--------|
+          | **Backend API** | ${API_URL} | ${BACKEND_HEALTH} | ${{ needs.deploy-infra.result }} |
+          | **Frontend** | ${FRONTEND_URL} | ${FRONTEND_HEALTH} | ${{ needs.deploy-frontend.result }} |
+
+          | Property | Value |
+          |----------|-------|
+          | **Environment** | \`${ENV}\` |
+          | **Branch** | \`${{ github.ref_name }}\` |
+          | **Commit** | \`${{ github.sha }}\` |
+          | **Triggered by** | @${{ github.actor }} |
+          | **Workflow** | [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |
+          EOF
