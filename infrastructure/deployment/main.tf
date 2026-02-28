@@ -490,6 +490,7 @@ module "ecs_service" {
     module.security.secret_arns["jwt_secret"],
     module.security.secret_arns["nextauth_secret"]
   ]
+  kms_secrets_key_arn = module.security.kms_secrets_key_arn
 
   tags = local.common_tags
 

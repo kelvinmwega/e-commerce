@@ -110,6 +110,12 @@ variable "secrets_arns" {
   default     = ["*"]
 }
 
+variable "kms_secrets_key_arn" {
+  description = "ARN of the KMS key used to encrypt Secrets Manager secrets (required for CMK-encrypted secrets)"
+  type        = string
+  default     = ""
+}
+
 variable "enable_ecs_exec" {
   description = "Enable ECS Exec for debugging (ssh into containers)"
   type        = bool

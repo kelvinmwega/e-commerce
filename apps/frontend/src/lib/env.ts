@@ -99,10 +99,11 @@ function validateEnv() {
     throw new Error('Invalid server environment variables');
   }
 
-  // Runtime validation: Ensure NEXTAUTH_SECRET exists in production
-  // Note: We log a warning instead of throwing to allow the app to load
-  // NextAuth will handle the missing secret and provide its own error
-  if (isProduction && !serverEnv.data.NEXTAUTH_SECRET) {
+  // Runtime validation: Ensure NEXTAUTH_SECRET exists in production.
+  // Skip during `next build` — the secret is injected by ECS at runtime,
+  // not available in the CI build environment.
+  const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+  if (isProduction && !isBuildPhase && !serverEnv.data.NEXTAUTH_SECRET) {
     console.warn('⚠️ NEXTAUTH_SECRET is not set in production!');
     console.warn(
       'Set NEXTAUTH_SECRET in ECS task definition environment variables.'
@@ -121,8 +122,10 @@ function validateEnv() {
 // Validate on module load
 const env = validateEnv();
 
-// Log configuration on server startup (helps debug deployment issues)
-if (typeof window === 'undefined') {
+// Log configuration on server startup (helps debug deployment issues).
+// Skip during `next build` — secrets are not available at build time.
+const _isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+if (typeof window === 'undefined' && !_isBuildPhase) {
   console.log(
     '🌍 [Environment] API URL configured as:',
     env.client.NEXT_PUBLIC_API_URL
