@@ -1281,24 +1281,24 @@ Our security architecture implements multiple layers of security controls follow
 ```mermaid
 graph TB
     subgraph "Layer 1: Edge Security"
-        CF[CloudFront<br/>- DDoS Protection (AWS Shield Standard)<br/>- SSL/TLS Termination<br/>- Geo-blocking<br/>- Custom Headers]
+        CF[CloudFront<br/>- DDoS Protection AWS Shield Standard<br/>- SSL/TLS Termination<br/>- Geo-blocking<br/>- Custom Headers]
         WAF[AWS WAF<br/>- SQL Injection Protection<br/>- XSS Protection<br/>- Rate Limiting<br/>- IP Reputation Lists]
     end
 
     subgraph "Layer 2: API Gateway Security"
-        APIGW[API Gateway<br/>- Request Validation<br/>- Throttling<br/>- API Keys (optional)<br/>- Resource Policies]
+        APIGW[API Gateway<br/>- Request Validation<br/>- Throttling<br/>- API Keys - optional<br/>- Resource Policies]
         Authz[Lambda Authorizer<br/>- JWT Validation<br/>- Policy Generation<br/>- Context Injection]
     end
 
     subgraph "Layer 3: Compute Security"
         direction LR
-        Lambda[Lambda Functions<br/>- Execution Roles (Least Privilege)<br/>- Environment Encryption<br/>- VPC Isolation<br/>- No SSH Access]
+        Lambda[Lambda Functions<br/>- Execution Roles - Least Privilege<br/>- Environment Encryption<br/>- VPC Isolation<br/>- No SSH Access]
     end
 
     subgraph "Layer 4: Data Security"
         direction TB
         SM[Secrets Manager<br/>- Encrypted Storage<br/>- Auto-rotation<br/>- Audit Logging]
-        S3[S3 Bucket<br/>- Server-side Encryption (SSE-KMS)<br/>- Versioning<br/>- Bucket Policies<br/>- Block Public Access]
+        S3[S3 Bucket<br/>- Server-side Encryption - SSE-KMS<br/>- Versioning<br/>- Bucket Policies<br/>- Block Public Access]
         DB[(MongoDB Atlas<br/>- Encryption at Rest<br/>- TLS in Transit<br/>- Network Isolation<br/>- RBAC)]
     end
 
@@ -1553,7 +1553,7 @@ graph TB
             end
 
             subgraph "Availability Zone 1b"
-                PubSub2[Public Subnet<br/>10.0.2.0/24<br/>NAT Gateway (standby)]
+                PubSub2[Public Subnet<br/>10.0.2.0/24<br/>NAT Gateway - standby]
                 PrivSub2[Private Subnet<br/>10.0.12.0/24<br/>Lambda ENIs]
             end
 

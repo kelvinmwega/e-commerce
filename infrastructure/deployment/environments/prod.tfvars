@@ -163,6 +163,24 @@ alarm_email_endpoints      = []    # Add emails when enabling alarms
 # enable_cloudwatch_alarms = true
 # alarm_email_endpoints = ["devops@carparts.com", "alerts@carparts.com"]
 
+# =============================================================================
+# FRONTEND ECS (Next.js on Fargate)
+# =============================================================================
+
+enable_frontend_ecs             = true
+frontend_cpu                    = 512  # 0.5 vCPU
+frontend_memory                 = 1024 # 1 GB
+frontend_desired_count          = 2    # Multi-AZ for availability
+frontend_min_capacity           = 2
+frontend_max_capacity           = 10
+enable_frontend_cloudfront      = true
+frontend_cloudfront_price_class = "PriceClass_100" # US, Canada, Europe
+
+# POST-POC: Add custom domain + ACM cert
+# frontend_acm_certificate_arn = "arn:aws:acm:us-east-1:ACCOUNT:certificate/CERT_ID"
+# frontend_domain_aliases      = ["app.carparts.example.com"]
+# frontend_url                 = "https://app.carparts.example.com"
+
 # Metrics to Monitor (POST-POC):
 # - Lambda: Invocations, Errors, Duration, Throttles, Concurrent Executions
 # - API Gateway: Request count, 4XX/5XX errors, Latency
@@ -213,7 +231,11 @@ alarm_email_endpoints      = []    # Add emails when enabling alarms
 # - Secrets Manager: ~$1 (2 secrets)
 # - WAF: ~$5-10 (basic rules, 1M requests)
 # - KMS: ~$1 (2 keys)
-# TOTAL POC COST: ~$22-46/month
+# - ECS Fargate: ~$30 (2 tasks × 0.5 vCPU × 1GB)
+# - ALB: ~$20 (1 ALB + LCUs)
+# - CloudFront (frontend): ~$10 (100GB transfer)
+# - ECR: ~$1 (10GB storage)
+# TOTAL POC COST: ~$85-110/month (with frontend ECS)
 #
 # POST-POC Production Costs (with M10 MongoDB + Provisioned Concurrency):
 # - Lambda: ~$40-60 (provisioned concurrency + higher memory)

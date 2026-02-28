@@ -32,7 +32,7 @@
     "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
     "clean:cache": "rm -rf node_modules/.cache apps/*/node_modules/.cache packages/*/node_modules/.cache",
     "deploy:backend": "npm run deploy -w apps/backend",
-    "deploy:frontend": "npm run deploy -w apps/frontend",
+    "deploy:frontend": "echo 'Frontend deploys via CI/CD pipeline (ECS Fargate). See .github/workflows/frontend-deploy.yml'",
     "deploy:infra": "cd infrastructure && terraform apply",
     "prepare": "husky install || exit 0"
   },

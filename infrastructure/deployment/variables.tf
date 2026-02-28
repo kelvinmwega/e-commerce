@@ -67,6 +67,12 @@ variable "jwt_secret" {
   sensitive   = true
 }
 
+variable "nextauth_secret" {
+  description = "NextAuth.js secret for JWT encryption (use TF_VAR_nextauth_secret env var). Generate with: openssl rand -base64 32"
+  type        = string
+  sensitive   = true
+}
+
 variable "mongodb_uri" {
   description = "MongoDB credentials as JSON string: {\"host\":\"...\",\"username\":\"...\",\"password\":\"...\",\"database\":\"carparts\"} (use TF_VAR_mongodb_uri env var or will be auto-generated from Atlas module)"
   type        = string
@@ -258,6 +264,82 @@ variable "alarm_slack_webhook_url" {
   type        = string
   default     = ""
   sensitive   = true
+}
+
+# =============================================================================
+# FRONTEND ECS VARIABLES
+# =============================================================================
+
+variable "enable_frontend_ecs" {
+  description = "Enable frontend ECS Fargate infrastructure (ECR, ECS, ALB)"
+  type        = bool
+  default     = false
+}
+
+variable "frontend_cpu" {
+  description = "Fargate task CPU units (256, 512, 1024, 2048, 4096)"
+  type        = number
+  default     = 256
+}
+
+variable "frontend_memory" {
+  description = "Fargate task memory in MB"
+  type        = number
+  default     = 512
+}
+
+variable "frontend_desired_count" {
+  description = "Number of ECS tasks to run"
+  type        = number
+  default     = 2
+}
+
+variable "frontend_min_capacity" {
+  description = "Minimum number of tasks for auto-scaling"
+  type        = number
+  default     = 1
+}
+
+variable "frontend_max_capacity" {
+  description = "Maximum number of tasks for auto-scaling"
+  type        = number
+  default     = 10
+}
+
+variable "frontend_image_tag" {
+  description = "Docker image tag to deploy"
+  type        = string
+  default     = "latest"
+}
+
+variable "frontend_url" {
+  description = "Frontend URL for NEXTAUTH_URL (e.g., https://app.carparts.example.com). Leave empty to auto-derive from ALB DNS."
+  type        = string
+  default     = ""
+}
+
+variable "frontend_acm_certificate_arn" {
+  description = "ACM certificate ARN for frontend ALB/CloudFront HTTPS. Empty for HTTP only."
+  type        = string
+  default     = ""
+}
+
+variable "frontend_domain_aliases" {
+  description = "Custom domain aliases for the frontend CloudFront distribution"
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_frontend_cloudfront" {
+  description = "Enable CloudFront CDN in front of the frontend ALB"
+  type        = bool
+  default     = false
+}
+
+variable "frontend_cloudfront_price_class" {
+  description = "CloudFront price class for frontend (PriceClass_100, PriceClass_200, PriceClass_All)"
+  type        = string
+  default     = "PriceClass_100"
 }
 
 # =============================================================================

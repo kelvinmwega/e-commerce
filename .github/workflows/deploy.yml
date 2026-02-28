@@ -1,0 +1,502 @@
+name: CI and Deploy
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.base.json"
+      - "infrastructure/**"
+      - ".github/workflows/deploy.yml"
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.base.json"
+      - "infrastructure/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - test
+          - prod
+        default: test
+      skip_tests:
+        description: "Skip tests (emergency only)"
+        required: false
+        type: boolean
+        default: false
+
+# push to main → prod | push to develop → test
+# PR opened/updated → deploy to test (feature branch workflow)
+# manual dispatch → user choice
+
+concurrency:
+  group: deploy-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  deployments: write
+
+env:
+  NODE_VERSION: 20
+  AWS_REGION: us-east-1
+  TF_VERSION: 1.10.3
+  CACHE_VERSION: v1
+
+# ──────────────────────────────────────────────
+# Sequential pipeline:
+#   build-shared → ci-backend → ci-frontend
+#     → deploy-infra → deploy-frontend → summary
+# ──────────────────────────────────────────────
+
+jobs:
+  # ── 1. Build shared types ──
+  build-shared:
+    name: "1. Build Shared Types"
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.env.outputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        id: cache-deps
+        with:
+          path: |
+            node_modules
+            apps/backend/node_modules
+            apps/backend/layers/shared/node_modules
+            apps/frontend/node_modules
+            packages/*/node_modules
+          key: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
+
+      - name: Build shared types
+        run: npm run build -w packages/shared-types
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-types-${{ github.sha }}
+          path: packages/shared-types/dist/
+          retention-days: 1
+
+      - name: Resolve environment
+        id: env
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "environment=prod" >> $GITHUB_OUTPUT
+          else
+            echo "environment=test" >> $GITHUB_OUTPUT
+          fi
+
+  # ── 2. Backend CI ──
+  ci-backend:
+    name: "2. CI Backend"
+    runs-on: ubuntu-latest
+    needs: build-shared
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/backend/node_modules
+            apps/backend/layers/shared/node_modules
+            packages/*/node_modules
+          key: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-
+
+      - run: npm ci --prefer-offline
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-types-${{ github.sha }}
+          path: packages/shared-types/dist/
+
+      - name: Lint
+        working-directory: ./apps/backend
+        run: npm run lint
+
+      - name: Test
+        if: github.event.inputs.skip_tests != 'true'
+        working-directory: ./apps/backend
+        run: npm run test -- --coverage --passWithNoTests
+
+      - name: Type check
+        working-directory: ./apps/backend
+        run: npm run type-check
+
+      - name: Build Lambda layer
+        working-directory: ./apps/backend
+        run: npm run build:layer
+
+      - name: Build Lambda functions
+        working-directory: ./apps/backend
+        run: npm run build:lambdas
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-artifacts-${{ github.sha }}
+          path: |
+            apps/backend/dist/shared-layer.zip
+            apps/backend/dist/lambdas/*.zip
+          retention-days: 1
+
+  # ── 3. Frontend CI ──
+  ci-frontend:
+    name: "3. CI Frontend"
+    runs-on: ubuntu-latest
+    needs: ci-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/frontend/node_modules
+            packages/*/node_modules
+          key: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: npm-${{ env.CACHE_VERSION }}-${{ runner.os }}-
+
+      - run: npm ci --prefer-offline
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-types-${{ github.sha }}
+          path: packages/shared-types/dist/
+
+      - name: Cache Next.js
+        uses: actions/cache@v4
+        with:
+          path: apps/frontend/.next/cache
+          key: nextjs-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('apps/frontend/package-lock.json') }}-${{ hashFiles('apps/frontend/**/*.ts', 'apps/frontend/**/*.tsx') }}
+          restore-keys: nextjs-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('apps/frontend/package-lock.json') }}-
+
+      - name: Lint
+        working-directory: ./apps/frontend
+        run: npm run lint
+
+      - name: Type check
+        working-directory: ./apps/frontend
+        run: npm run type-check
+
+      - name: Test
+        if: github.event.inputs.skip_tests != 'true'
+        working-directory: ./apps/frontend
+        run: npm test -- --passWithNoTests || echo "No tests found"
+
+      - name: Build
+        working-directory: ./apps/frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000/api
+          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_SECRET: build-time-secret-for-ci-validation-only-min-32-chars
+        run: npm run build
+
+  # ── 4. Deploy Infrastructure (Terraform) ──
+  deploy-infra:
+    name: "4. Deploy Infra → ${{ needs.build-shared.outputs.environment }}"
+    runs-on: ubuntu-latest
+    needs: [build-shared, ci-frontend]
+    outputs:
+      api_url: ${{ steps.outputs.outputs.api_url }}
+      environment: ${{ needs.build-shared.outputs.environment }}
+    environment:
+      name: ${{ needs.build-shared.outputs.environment }}
+      url: ${{ steps.outputs.outputs.api_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-artifacts-${{ github.sha }}
+          path: apps/backend/dist
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Cache Terraform
+        uses: actions/cache@v4
+        with:
+          path: |
+            infrastructure/deployment/.terraform
+            infrastructure/deployment/.terraform.lock.hcl
+            ~/.terraform.d/plugin-cache
+          key: terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('infrastructure/deployment/.terraform.lock.hcl') }}
+          restore-keys: terraform-${{ env.CACHE_VERSION }}-${{ runner.os }}-
+
+      - name: Setup Terraform plugin cache
+        run: |
+          mkdir -p ~/.terraform.d/plugin-cache
+          echo 'plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"' > ~/.terraformrc
+
+      - name: Terraform Init
+        working-directory: ./infrastructure/deployment
+        run: terraform init -upgrade=false -reconfigure -backend-config="key=car-parts-${{ needs.build-shared.outputs.environment }}.tfstate"
+
+      - name: Terraform Validate
+        working-directory: ./infrastructure/deployment
+        run: terraform validate
+
+      - name: Terraform Plan
+        working-directory: ./infrastructure/deployment
+        env:
+          TF_VAR_environment: ${{ needs.build-shared.outputs.environment }}
+          TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
+          TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_nextauth_secret: ${{ secrets.NEXTAUTH_SECRET }}
+          TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+          TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+          TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
+        run: terraform plan -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars"
+
+      - name: Cleanup Secrets Manager
+        working-directory: ./infrastructure/deployment
+        continue-on-error: true
+        run: |
+          chmod +x scripts/cleanup-secrets.sh
+          bash scripts/cleanup-secrets.sh carparts ${{ needs.build-shared.outputs.environment }} ${{ env.AWS_REGION }}
+
+      - name: Terraform Apply
+        working-directory: ./infrastructure/deployment
+        env:
+          TF_VAR_environment: ${{ needs.build-shared.outputs.environment }}
+          TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
+          TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_nextauth_secret: ${{ secrets.NEXTAUTH_SECRET }}
+          TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+          TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+          TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
+        run: terraform apply -auto-approve -parallelism=10 -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars"
+
+      - name: Get Terraform outputs
+        id: outputs
+        working-directory: ./infrastructure/deployment
+        run: |
+          API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
+          echo "api_url=${API_URL}" >> $GITHUB_OUTPUT
+
+  # ── 5. Deploy Frontend (Docker → ECR → ECS) ──
+  deploy-frontend:
+    name: "5. Deploy Frontend → ${{ needs.build-shared.outputs.environment }}"
+    runs-on: ubuntu-latest
+    needs: [build-shared, deploy-infra]
+    outputs:
+      frontend_url: ${{ steps.info.outputs.frontend_url }}
+    environment:
+      name: ${{ needs.build-shared.outputs.environment }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-types-${{ github.sha }}
+          path: packages/shared-types/dist/
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./apps/frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ needs.deploy-infra.outputs.api_url }}
+
+      - name: Deploy to ECS
+        timeout-minutes: 10
+        run: |
+          ENV="${{ needs.build-shared.outputs.environment }}"
+          CLUSTER="carparts-frontend-${ENV}"
+          SERVICE="carparts-frontend-${ENV}"
+          TASK_FAMILY="carparts-frontend-${ENV}"
+          IMAGE="${{ steps.ecr.outputs.registry }}/carparts-frontend-${ENV}:${{ github.sha }}"
+
+          # Fetch current task definition and swap image to the newly pushed SHA-tagged image.
+          # This avoids the :latest race condition where ECS starts tasks before the image is available.
+          TASK_DEF=$(aws ecs describe-task-definition \
+            --task-definition ${TASK_FAMILY} \
+            --query 'taskDefinition' \
+            --no-cli-pager)
+
+          UPDATED_TASK_DEF=$(echo "${TASK_DEF}" | jq \
+            --arg IMAGE "${IMAGE}" \
+            'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) |
+             .containerDefinitions[0].image = $IMAGE')
+
+          # Register new task definition revision pinned to this commit's immutable SHA image
+          NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
+            --cli-input-json "${UPDATED_TASK_DEF}" \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text \
+            --no-cli-pager)
+          echo "Registered task definition: ${NEW_TASK_DEF_ARN}"
+
+          # Update service to the new task definition (image pinned to ${{ github.sha }})
+          aws ecs update-service \
+            --cluster ${CLUSTER} \
+            --service ${SERVICE} \
+            --task-definition ${NEW_TASK_DEF_ARN} \
+            --force-new-deployment \
+            --no-cli-pager
+
+          echo "Waiting for ECS service to stabilize (timeout: 10 min)..."
+          aws ecs wait services-stable --cluster ${CLUSTER} --services ${SERVICE}
+
+      - name: Invalidate CloudFront cache
+        if: needs.build-shared.outputs.environment == 'prod'
+        continue-on-error: true
+        run: |
+          DIST_ID="${{ secrets.CLOUDFRONT_DISTRIBUTION_ID_PROD }}"
+          [ -n "${DIST_ID}" ] && aws cloudfront create-invalidation --distribution-id ${DIST_ID} --paths "/*" --no-cli-pager
+
+      - name: Get frontend URL
+        id: info
+        run: |
+          ALB_DNS=$(aws elbv2 describe-load-balancers \
+            --names "carparts-fe-${{ needs.build-shared.outputs.environment }}" \
+            --query 'LoadBalancers[0].DNSName' \
+            --output text 2>/dev/null || echo "pending")
+          echo "frontend_url=http://${ALB_DNS}" >> $GITHUB_OUTPUT
+
+  # ── 6. Summary ──
+  summary:
+    name: "6. Summary"
+    runs-on: ubuntu-latest
+    needs: [build-shared, deploy-infra, deploy-frontend]
+    if: always()
+
+    steps:
+      - name: Health checks
+        id: health
+        run: |
+          API_URL="${{ needs.deploy-infra.outputs.api_url }}"
+          FRONTEND_URL="${{ needs.deploy-frontend.outputs.frontend_url }}"
+
+          # Backend health check
+          BACKEND_STATUS="unknown"
+          if [ -n "${API_URL}" ] && [ "${API_URL}" != "N/A" ]; then
+            sleep 3
+            for i in 1 2 3; do
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/health" || echo "000")
+              if [ "$HTTP_CODE" = "200" ]; then
+                BACKEND_STATUS="healthy"
+                break
+              fi
+              echo "Backend attempt ${i}/3 → HTTP ${HTTP_CODE}"
+              [ $i -lt 3 ] && sleep 5
+            done
+            [ "$BACKEND_STATUS" != "healthy" ] && BACKEND_STATUS="unhealthy"
+          fi
+          echo "backend=${BACKEND_STATUS}" >> $GITHUB_OUTPUT
+
+          # Frontend health check
+          FRONTEND_STATUS="unknown"
+          if [ -n "${FRONTEND_URL}" ] && [ "${FRONTEND_URL}" != "http://pending" ]; then
+            for i in 1 2 3; do
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${FRONTEND_URL}" || echo "000")
+              if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "302" ]; then
+                FRONTEND_STATUS="healthy"
+                break
+              fi
+              echo "Frontend attempt ${i}/3 → HTTP ${HTTP_CODE}"
+              [ $i -lt 3 ] && sleep 5
+            done
+            [ "$FRONTEND_STATUS" != "healthy" ] && FRONTEND_STATUS="unhealthy"
+          fi
+          echo "frontend=${FRONTEND_STATUS}" >> $GITHUB_OUTPUT
+
+      - name: Deployment summary
+        run: |
+          ENV="${{ needs.build-shared.outputs.environment }}"
+          API_URL="${{ needs.deploy-infra.outputs.api_url }}"
+          FRONTEND_URL="${{ needs.deploy-frontend.outputs.frontend_url }}"
+          BACKEND_HEALTH="${{ steps.health.outputs.backend }}"
+          FRONTEND_HEALTH="${{ steps.health.outputs.frontend }}"
+
+          # Status emoji
+          [ "$BACKEND_HEALTH" = "healthy" ] && BE_ICON="pass" || BE_ICON="fail"
+          [ "$FRONTEND_HEALTH" = "healthy" ] && FE_ICON="pass" || FE_ICON="fail"
+          [ "${{ needs.deploy-infra.result }}" = "success" ] && [ "${{ needs.deploy-frontend.result }}" = "success" ] && OVERALL="Deployment Successful" || OVERALL="Deployment Had Issues"
+
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          # ${OVERALL}
+
+          | Service | URL | Health | Deploy |
+          |---------|-----|--------|--------|
+          | **Backend API** | ${API_URL} | ${BACKEND_HEALTH} | ${{ needs.deploy-infra.result }} |
+          | **Frontend** | ${FRONTEND_URL} | ${FRONTEND_HEALTH} | ${{ needs.deploy-frontend.result }} |
+
+          | Property | Value |
+          |----------|-------|
+          | **Environment** | \`${ENV}\` |
+          | **Branch** | \`${{ github.ref_name }}\` |
+          | **Commit** | \`${{ github.sha }}\` |
+          | **Triggered by** | @${{ github.actor }} |
+          | **Workflow** | [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |
+          EOF

@@ -4,194 +4,120 @@
 
 ## Workflows
 
-| Workflow              | Trigger                  | Purpose                  |
-| --------------------- | ------------------------ | ------------------------ |
-| `ci-and-deploy.yml`   | Push/PR to main, develop | Full CI + deployment     |
-| `backend-deploy.yml`  | Manual                   | Backend-only deployment  |
-| `frontend-deploy.yml` | Manual                   | Frontend-only deployment |
-| `destroy.yml`         | Manual                   | Teardown infrastructure  |
+| Workflow       | Trigger                        | Purpose                            |
+| -------------- | ------------------------------ | ---------------------------------- |
+| `deploy.yml`   | Push/PR + manual dispatch      | CI (lint, test, build) + deploy    |
+| `destroy.yml`  | Manual only                    | Teardown all infrastructure        |
 
-## Main CI/CD Pipeline (`ci-and-deploy.yml`)
+## Deploy Pipeline (`deploy.yml`)
 
 ### Triggers
 
-```yaml
-on:
-  push:
-    branches: [main, develop, 'feature/**']
-    paths: [apps/**, packages/**, package.json, .github/workflows/**]
-  pull_request:
-    branches: [main, develop]
-```
+- **Push** to `main`, `develop`, `feature/**` → CI + deploy (main/develop only)
+- **Pull request** to `main`, `develop` → CI only
+- **Manual** (`workflow_dispatch`) → select environment, component, skip_tests
 
-### Job Flow
+### Job Flow (Sequential)
 
 ```
-build-shared          # Build @car-parts/shared-types
-    ↓
-┌───┴───┐
-│       │
-test-backend    test-frontend    # Parallel: lint, test, build
-│       │
-└───┬───┘
-    ↓
-deploy-backend        # Deploy Lambda + Terraform (main only)
-    ↓
-deploy-frontend       # Deploy to Vercel (main only)
+1. build-shared       # Build @car-parts/shared-types, resolve env
+       ↓
+2. ci-backend         # Lint, test, type-check, build lambdas
+       ↓
+3. ci-frontend        # Lint, test, type-check, build Next.js
+       ↓
+4. deploy-infra       # Terraform plan + apply (skipped for PRs)
+       ↓
+5. deploy-frontend    # Docker → ECR → ECS Fargate (skipped for PRs)
+       ↓
+6. summary            # Health checks, URLs, deploy status
 ```
 
-### Jobs
+### Manual Dispatch Inputs
 
-#### 1. build-shared
+| Input        | Options         | Default |
+| ------------ | --------------- | ------- |
+| environment  | `test` / `prod` | test    |
+| skip_tests   | boolean         | false   |
 
-- Builds `packages/shared-types`
-- Uploads artifact for other jobs
+### Environment Resolution
 
-#### 2. test-backend
+| Branch    | Environment |
+| --------- | ----------- |
+| `main`    | `prod`      |
+| `develop` | `test`      |
+| `feat/*`  | `test`      |
+| PR        | `test` (CI only, no deploy) |
+| Manual    | User choice |
 
-- Lint (`npm run lint -w apps/backend`)
-- Type check
-- Unit tests with coverage
-- Build Lambda functions + layer
+## Destroy Pipeline (`destroy.yml`)
 
-#### 3. test-frontend
+Single job: validates confirmation → init Terraform → cleanup secrets → destroy all infra → cleanup ECR.
 
-- Lint (`npm run lint -w apps/frontend`)
-- Type check
-- Unit tests
-- Build Next.js app
-
-#### 4. deploy-backend (main branch only)
-
-- Configure AWS credentials
-- Terraform init + plan + apply
-- Upload Lambda zips to S3
-- Update Lambda functions
-
-#### 5. deploy-frontend (main branch only)
-
-- Deploy to Vercel
-- Environment variables from secrets
+```bash
+gh workflow run destroy.yml -f environment=test -f confirm_destroy=DESTROY
+```
 
 ## Required Secrets
 
 ### AWS
 
 ```
-AWS_ACCESS_KEY_ID        # IAM user access key
-AWS_SECRET_ACCESS_KEY    # IAM user secret key
-AWS_REGION               # us-east-1
+AWS_ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY
 ```
 
 ### Application
 
 ```
-JWT_SECRET               # JWT signing secret
-MONGODB_URI              # MongoDB Atlas connection string
+JWT_SECRET
+MONGODB_URI
+MONGODB_ATLAS_PUBLIC_KEY
+MONGODB_ATLAS_PRIVATE_KEY
 ```
 
-### Frontend (Vercel)
+### GitHub Variables
 
 ```
-VERCEL_TOKEN             # Vercel API token
-VERCEL_ORG_ID            # Organization ID
-VERCEL_PROJECT_ID        # Project ID
-NEXTAUTH_SECRET          # NextAuth secret
-NEXT_PUBLIC_API_URL      # Backend API URL
+MONGODB_ATLAS_PROJECT_ID
+```
+
+### Frontend (optional)
+
+```
+CLOUDFRONT_DISTRIBUTION_ID_PROD
+NEXT_PUBLIC_API_URL
 ```
 
 ## Environment Variables
 
-### Backend Build
-
 ```yaml
-env:
-  NODE_VERSION: 20
-  AWS_REGION: us-east-1
-  TF_VERSION: 1.10.3
-```
-
-### Terraform
-
-```yaml
-env:
-  TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
-  TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
-  TF_VAR_environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'test' }}
+NODE_VERSION: 20
+AWS_REGION: us-east-1
+TF_VERSION: 1.10.3
+CACHE_VERSION: v1
 ```
 
 ## Caching Strategy
 
-```yaml
-# Node modules cache
-- uses: actions/cache@v4
-  with:
-    path: |
-      node_modules
-      apps/backend/node_modules
-      apps/frontend/node_modules
-      packages/*/node_modules
-    key: npm-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+- **npm**: Keyed on `package-lock.json`, shared across jobs
+- **Terraform**: Keyed on `.terraform.lock.hcl`, includes plugin cache
+- **Next.js**: Keyed on frontend source files
+- **Docker**: GitHub Actions cache (`type=gha`)
 
-# Terraform cache
-- uses: actions/cache@v4
-  with:
-    path: infrastructure/deployment/.terraform
-    key: terraform-${{ hashFiles('**/*.tf') }}
-```
-
-## Artifact Sharing
+## Concurrency
 
 ```yaml
-# Upload shared types
-- uses: actions/upload-artifact@v4
-  with:
-    name: shared-types-${{ github.sha }}
-    path: packages/shared-types/dist/
-
-# Download in dependent job
-- uses: actions/download-artifact@v4
-  with:
-    name: shared-types-${{ github.sha }}
-    path: packages/shared-types/dist/
-```
-
-## Concurrency Control
-
-```yaml
+# Deploy: cancel in-progress for PRs, queue for pushes
 concurrency:
-  group: ci-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Destroy: never cancel
+concurrency:
+  group: destroy-${{ github.event.inputs.environment }}
+  cancel-in-progress: false
 ```
-
-## Manual Deployments
-
-### Backend Only
-
-```bash
-gh workflow run backend-deploy.yml -f environment=test
-gh workflow run backend-deploy.yml -f environment=prod
-```
-
-### Frontend Only
-
-```bash
-gh workflow run frontend-deploy.yml -f environment=preview
-gh workflow run frontend-deploy.yml -f environment=production
-```
-
-### Destroy Infrastructure
-
-```bash
-gh workflow run destroy.yml -f environment=test -f confirm=true
-```
-
-## Adding New Workflows
-
-1. Create `.github/workflows/{name}.yml`
-2. Follow existing patterns for caching and artifacts
-3. Use reusable actions where possible
-4. Add required secrets to repository settings
 
 ## Troubleshooting
 
@@ -201,7 +127,4 @@ gh workflow run destroy.yml -f environment=test -f confirm=true
 | Terraform drift | Run `terraform plan` locally first |
 | Build failure   | Check Node version matches (20)    |
 | Secret errors   | Verify secrets in repo settings    |
-
----
-
-See `GITHUB_SECRETS_SETUP.md` for secrets configuration guide.
+| State locked    | Destroy workflow auto-unlocks      |

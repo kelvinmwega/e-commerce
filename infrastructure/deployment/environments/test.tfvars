@@ -44,6 +44,16 @@ enable_cloudwatch_alarms   = false # Cost savings for test
 alarm_email_endpoints      = []    # Add emails if needed
 alarm_error_rate_threshold = 10
 
+# Frontend ECS
+enable_frontend_ecs             = true
+frontend_cpu                    = 256 # 0.25 vCPU
+frontend_memory                 = 512 # 512 MB
+frontend_desired_count          = 1   # Single task for test
+frontend_min_capacity           = 1
+frontend_max_capacity           = 2
+enable_frontend_cloudfront      = false # Cost savings for test
+frontend_cloudfront_price_class = "PriceClass_100"
+
 # Secrets - MUST be provided via environment variables:
 # TF_VAR_jwt_secret
 # TF_VAR_mongodb_uri (optional - JSON format with host, username, password, database)

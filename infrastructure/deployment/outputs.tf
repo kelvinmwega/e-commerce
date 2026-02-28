@@ -123,19 +123,56 @@ output "cloudwatch_log_groups" {
 }
 
 # =============================================================================
+# FRONTEND INFRASTRUCTURE OUTPUTS
+# =============================================================================
+
+output "ecr_repository_url" {
+  description = "ECR repository URL for frontend Docker images"
+  value       = var.enable_frontend_ecs ? module.ecr[0].repository_url : null
+}
+
+output "ecs_cluster_name" {
+  description = "ECS cluster name for frontend"
+  value       = var.enable_frontend_ecs ? module.ecs_cluster[0].cluster_name : null
+}
+
+output "ecs_service_name" {
+  description = "ECS service name for frontend"
+  value       = var.enable_frontend_ecs ? module.ecs_service[0].service_name : null
+}
+
+output "frontend_alb_dns_name" {
+  description = "Frontend ALB DNS name"
+  value       = var.enable_frontend_ecs ? module.frontend_alb[0].alb_dns_name : null
+}
+
+output "frontend_cloudfront_domain_name" {
+  description = "Frontend CloudFront distribution domain name"
+  value       = var.enable_frontend_ecs && var.enable_frontend_cloudfront ? module.frontend_cloudfront[0].distribution_domain_name : null
+}
+
+output "frontend_cloudfront_distribution_id" {
+  description = "Frontend CloudFront distribution ID (for cache invalidation)"
+  value       = var.enable_frontend_ecs && var.enable_frontend_cloudfront ? module.frontend_cloudfront[0].distribution_id : null
+}
+
+# =============================================================================
 # SUMMARY OUTPUT
 # =============================================================================
 
 output "deployment_summary" {
   description = "Deployment summary information"
   value = {
-    environment         = var.environment
-    region              = var.aws_region
-    api_url             = module.api_gateway.invoke_url
-    s3_bucket           = module.storage.s3_bucket_name
-    mongodb_cluster     = module.mongodb_atlas.cluster_name
-    lambda_count        = 5 # auth, users, products, categories, health (authorizer not yet implemented)
-    cloudfront_enabled  = var.enable_cloudfront
-    vpc_peering_enabled = var.enable_mongodb_vpc_peering
+    environment             = var.environment
+    region                  = var.aws_region
+    api_url                 = module.api_gateway.invoke_url
+    s3_bucket               = module.storage.s3_bucket_name
+    mongodb_cluster         = module.mongodb_atlas.cluster_name
+    lambda_count            = 5 # auth, users, products, categories, health (authorizer not yet implemented)
+    cloudfront_enabled      = var.enable_cloudfront
+    vpc_peering_enabled     = var.enable_mongodb_vpc_peering
+    frontend_ecs_enabled    = var.enable_frontend_ecs
+    frontend_alb_url        = var.enable_frontend_ecs ? "http://${module.frontend_alb[0].alb_dns_name}" : null
+    frontend_cloudfront_url = var.enable_frontend_ecs && var.enable_frontend_cloudfront ? "https://${module.frontend_cloudfront[0].distribution_domain_name}" : null
   }
 }

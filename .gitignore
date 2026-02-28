@@ -1,4 +1,8 @@
 # Dependencies
+# npm workspaces hoists ALL deps to root node_modules/ — always run
+# `npm install` from repo root, never inside a workspace subdirectory.
+# Exception: apps/backend/layers/shared/node_modules/ is intentional —
+# it's an isolated AWS Lambda Layer install, not a workspace member.
 node_modules/
 .pnp
 .pnp.js
