@@ -110,6 +110,7 @@ jobs:
           TF_VAR_environment: ${{ github.event.inputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
           TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_nextauth_secret: ${{ secrets.NEXTAUTH_SECRET }}
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ secrets.MONGODB_ATLAS_PROJECT_ID }}
@@ -129,6 +130,7 @@ jobs:
           TF_VAR_environment: ${{ github.event.inputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
           TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_nextauth_secret: ${{ secrets.NEXTAUTH_SECRET }}
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
@@ -141,6 +143,7 @@ jobs:
           TF_VAR_environment: ${{ github.event.inputs.environment }}
           TF_VAR_mongodb_uri: ${{ secrets.MONGODB_URI }}
           TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+          TF_VAR_nextauth_secret: ${{ secrets.NEXTAUTH_SECRET }}
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
