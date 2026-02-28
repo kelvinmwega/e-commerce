@@ -7,12 +7,14 @@ WORKDIR /app
 # Install dependencies needed for node-gyp
 RUN apk add --no-cache libc6-compat
 
-# Copy package files (monorepo root + workspaces)
+# Copy package manifests for all relevant workspaces
 COPY package.json package-lock.json ./
 COPY apps/frontend/package.json ./apps/frontend/
 COPY packages/shared-types/package.json ./packages/shared-types/
 
-# Install dependencies
+# Install all workspace dependencies.
+# npm hoists everything to root node_modules — workspace-specific
+# node_modules dirs are not guaranteed to exist.
 RUN npm ci --prefer-offline
 
 # =============================================================================
@@ -21,18 +23,22 @@ RUN npm ci --prefer-offline
 FROM node:20-alpine AS builder
 WORKDIR /app
 
-# Copy dependencies from deps stage
+# Copy only the root node_modules (npm workspaces hoist all deps here).
+# Do NOT copy workspace-specific node_modules — they may not exist.
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/apps/frontend/node_modules ./apps/frontend/node_modules
-COPY --from=deps /app/packages/shared-types/node_modules ./packages/shared-types/node_modules
 
-# Copy source code
+# Copy full source so workspace symlinks in node_modules resolve correctly
 COPY . .
 
-# Build shared types first (frontend depends on this)
+# Build shared types first — Next.js transpilePackages depends on this
 RUN npm run build -w packages/shared-types
 
-# Set environment variables for build
+# Declare build arg so CI can pass in the API URL via --build-arg.
+# NEXT_PUBLIC_* vars are inlined into the JS bundle at build time,
+# so they must be available here — not injected at runtime.
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
@@ -45,23 +51,20 @@ RUN npm run build -w apps/frontend
 FROM node:20-alpine AS runner
 WORKDIR /app
 
-# Set environment
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+# Create non-root user (single RUN to minimise layers)
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
 
-# Copy standalone build output
-COPY --from=builder /app/apps/frontend/.next/standalone ./
-COPY --from=builder /app/apps/frontend/.next/static ./apps/frontend/.next/static
-COPY --from=builder /app/apps/frontend/public ./apps/frontend/public
-
-# Set ownership
-RUN chown -R nextjs:nodejs /app
+# Copy standalone build output with ownership set in-place (avoids a
+# separate RUN chown layer which doubles the on-disk cost for these files)
+COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/.next/static ./apps/frontend/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/public ./apps/frontend/public
 
 USER nextjs
 
@@ -71,5 +74,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
 
-# Start the application
+# server.js lives at apps/frontend/server.js inside the standalone output
 CMD ["node", "apps/frontend/server.js"]
