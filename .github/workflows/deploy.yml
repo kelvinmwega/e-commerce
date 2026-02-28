@@ -369,10 +369,40 @@ jobs:
       - name: Deploy to ECS
         timeout-minutes: 10
         run: |
-          CLUSTER="carparts-frontend-${{ needs.build-shared.outputs.environment }}"
-          SERVICE="carparts-frontend-${{ needs.build-shared.outputs.environment }}"
+          ENV="${{ needs.build-shared.outputs.environment }}"
+          CLUSTER="carparts-frontend-${ENV}"
+          SERVICE="carparts-frontend-${ENV}"
+          TASK_FAMILY="carparts-frontend-${ENV}"
+          IMAGE="${{ steps.ecr.outputs.registry }}/carparts-frontend-${ENV}:${{ github.sha }}"
 
-          aws ecs update-service --cluster ${CLUSTER} --service ${SERVICE} --force-new-deployment --no-cli-pager
+          # Fetch current task definition and swap image to the newly pushed SHA-tagged image.
+          # This avoids the :latest race condition where ECS starts tasks before the image is available.
+          TASK_DEF=$(aws ecs describe-task-definition \
+            --task-definition ${TASK_FAMILY} \
+            --query 'taskDefinition' \
+            --no-cli-pager)
+
+          UPDATED_TASK_DEF=$(echo "${TASK_DEF}" | jq \
+            --arg IMAGE "${IMAGE}" \
+            'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) |
+             .containerDefinitions[0].image = $IMAGE')
+
+          # Register new task definition revision pinned to this commit's immutable SHA image
+          NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
+            --cli-input-json "${UPDATED_TASK_DEF}" \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text \
+            --no-cli-pager)
+          echo "Registered task definition: ${NEW_TASK_DEF_ARN}"
+
+          # Update service to the new task definition (image pinned to ${{ github.sha }})
+          aws ecs update-service \
+            --cluster ${CLUSTER} \
+            --service ${SERVICE} \
+            --task-definition ${NEW_TASK_DEF_ARN} \
+            --force-new-deployment \
+            --no-cli-pager
+
           echo "Waiting for ECS service to stabilize (timeout: 10 min)..."
           aws ecs wait services-stable --cluster ${CLUSTER} --services ${SERVICE}
 
