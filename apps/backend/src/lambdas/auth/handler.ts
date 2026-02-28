@@ -14,8 +14,7 @@ import {
   created,
   badRequest,
   unauthorized,
-  serverError,
-  corsPreflightResponse
+  serverError
 } from '@layer/http';
 import { createContextLogger } from '@layer/logger';
 import {
@@ -54,11 +53,6 @@ const baseHandler = async (
   const path = event.path; // Use event.path instead of resourcePath for actual path
 
   log.info({ method, path }, 'Auth request received');
-
-  // Handle CORS preflight
-  if (method === 'OPTIONS') {
-    return corsPreflightResponse();
-  }
 
   try {
     const db = await getMongoClient();

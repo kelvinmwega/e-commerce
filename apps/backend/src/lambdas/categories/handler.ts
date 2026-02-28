@@ -16,8 +16,7 @@ import {
   badRequest,
   notFound,
   unauthorized,
-  serverError,
-  corsPreflightResponse
+  serverError
 } from '@layer/http';
 import { createContextLogger } from '@layer/logger';
 import { validateBody, isValidationError } from '@layer/validation';
@@ -45,11 +44,6 @@ const baseHandler = async (
   const path = event.path; // Use event.path instead of resourcePath for actual path
 
   log.info({ method, path }, 'Categories request received');
-
-  // Handle CORS preflight
-  if (method === 'OPTIONS') {
-    return corsPreflightResponse();
-  }
 
   try {
     const db = await getMongoClient();

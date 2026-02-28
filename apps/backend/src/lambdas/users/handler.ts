@@ -15,8 +15,7 @@ import {
   badRequest,
   notFound,
   unauthorized,
-  serverError,
-  corsPreflightResponse
+  serverError
 } from '@layer/http';
 import { createContextLogger } from '@layer/logger';
 import {
@@ -47,11 +46,6 @@ const baseHandler = async (
   const path = event.path; // Use event.path instead of resourcePath for actual path
 
   log.info({ method, path }, 'Users request received');
-
-  // Handle CORS preflight
-  if (method === 'OPTIONS') {
-    return corsPreflightResponse();
-  }
 
   try {
     // Verify authentication - handle case-insensitive headers from API Gateway
