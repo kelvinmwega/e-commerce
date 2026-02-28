@@ -367,12 +367,13 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ needs.deploy-infra.outputs.api_url }}
 
       - name: Deploy to ECS
+        timeout-minutes: 10
         run: |
           CLUSTER="carparts-frontend-${{ needs.build-shared.outputs.environment }}"
           SERVICE="carparts-frontend-${{ needs.build-shared.outputs.environment }}"
 
           aws ecs update-service --cluster ${CLUSTER} --service ${SERVICE} --force-new-deployment --no-cli-pager
-          echo "Waiting for ECS service to stabilize..."
+          echo "Waiting for ECS service to stabilize (timeout: 10 min)..."
           aws ecs wait services-stable --cluster ${CLUSTER} --services ${SERVICE}
 
       - name: Invalidate CloudFront cache
