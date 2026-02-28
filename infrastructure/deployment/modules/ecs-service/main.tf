@@ -139,7 +139,7 @@ resource "aws_ecs_task_definition" "frontend" {
       }
 
       healthCheck = {
-        command     = ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1"]
+        command     = ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health || exit 1"]
         interval    = 30
         timeout     = 10
         retries     = 5
