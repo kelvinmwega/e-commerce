@@ -251,13 +251,18 @@ export async function createCategory(
   name: string,
   token: string
 ): Promise<Category> {
-  return fetchAPI<Category>('/category/create', {
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Category;
+    message: string;
+  }>('/categories', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
     },
     body: JSON.stringify({ name })
   });
+  return response.data;
 }
 
 export async function updateCategory(
