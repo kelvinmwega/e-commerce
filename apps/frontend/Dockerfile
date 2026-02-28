@@ -13,8 +13,8 @@ COPY apps/frontend/package.json ./apps/frontend/
 COPY packages/shared-types/package.json ./packages/shared-types/
 
 # Install all workspace dependencies.
-# npm hoists everything to root node_modules — workspace-specific
-# node_modules dirs are not guaranteed to exist.
+# npm hoists most packages to root node_modules, but may create workspace-specific
+# node_modules dirs for packages that can't be hoisted (e.g. peer-dep conflicts).
 RUN npm ci --prefer-offline
 
 # =============================================================================
@@ -23,9 +23,22 @@ RUN npm ci --prefer-offline
 FROM node:20-alpine AS builder
 WORKDIR /app
 
-# Copy only the root node_modules (npm workspaces hoist all deps here).
-# Do NOT copy workspace-specific node_modules — they may not exist.
+# Explicitly add root workspace bin directory to PATH.
+# npm workspaces may not add this automatically when running scripts with -w,
+# causing "sh: next: not found" if the binary is hoisted to root node_modules.
+ENV PATH="/app/node_modules/.bin:${PATH}"
+
+# Copy root node_modules (npm workspaces hoist most deps here).
 COPY --from=deps /app/node_modules ./node_modules
+
+# Copy workspace-specific frontend node_modules if npm placed packages there
+# instead of hoisting them (e.g. due to peer-dep or version conflicts).
+# Uses --mount so the step is a no-op rather than failing when the dir is absent.
+RUN --mount=type=bind,from=deps,source=/app/apps/frontend,target=/tmp/deps-fe \
+    if [ -d /tmp/deps-fe/node_modules ]; then \
+      mkdir -p /app/apps/frontend && \
+      cp -a /tmp/deps-fe/node_modules /app/apps/frontend/node_modules; \
+    fi
 
 # Copy full source so workspace symlinks in node_modules resolve correctly
 COPY . .
