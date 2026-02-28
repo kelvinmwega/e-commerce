@@ -95,6 +95,10 @@ module "security" {
       description = "MongoDB Atlas credentials (JSON format)"
       value       = var.mongodb_uri != "" ? var.mongodb_uri : module.mongodb_atlas.credentials_json
     }
+    nextauth_secret = {
+      description = "NextAuth.js secret for JWT session encryption"
+      value       = var.nextauth_secret
+    }
   }
 
   # WAF Configuration
@@ -476,8 +480,16 @@ module "ecs_service" {
   enable_ecs_exec       = var.environment != "prod"
   log_retention_days    = var.log_retention_days
 
-  secrets      = []
-  secrets_arns = [module.security.secret_arns["jwt_secret"]]
+  secrets = [
+    {
+      name      = "NEXTAUTH_SECRET"
+      valueFrom = module.security.secret_arns["nextauth_secret"]
+    }
+  ]
+  secrets_arns = [
+    module.security.secret_arns["jwt_secret"],
+    module.security.secret_arns["nextauth_secret"]
+  ]
 
   tags = local.common_tags
 

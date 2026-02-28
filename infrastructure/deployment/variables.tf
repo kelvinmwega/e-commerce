@@ -67,6 +67,12 @@ variable "jwt_secret" {
   sensitive   = true
 }
 
+variable "nextauth_secret" {
+  description = "NextAuth.js secret for JWT encryption (use TF_VAR_nextauth_secret env var). Generate with: openssl rand -base64 32"
+  type        = string
+  sensitive   = true
+}
+
 variable "mongodb_uri" {
   description = "MongoDB credentials as JSON string: {\"host\":\"...\",\"username\":\"...\",\"password\":\"...\",\"database\":\"carparts\"} (use TF_VAR_mongodb_uri env var or will be auto-generated from Atlas module)"
   type        = string

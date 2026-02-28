@@ -84,7 +84,8 @@ USER nextjs
 EXPOSE 3000
 
 # Health check for ECS task health monitoring
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+# start-period=60s matches ECS task definition startPeriod — gives Next.js time to initialise
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
 
 # server.js lives at apps/frontend/server.js inside the standalone output
