@@ -57,8 +57,8 @@ env:
   CACHE_VERSION: v1
 
 # ──────────────────────────────────────────────
-# Sequential pipeline:
-#   build-shared → ci-backend → ci-frontend
+# Pipeline:
+#   build-shared → [ci-backend, ci-frontend] (parallel)
 #     → deploy-infra → deploy-frontend → summary
 # ──────────────────────────────────────────────
 
@@ -178,7 +178,7 @@ jobs:
   ci-frontend:
     name: "3. CI Frontend"
     runs-on: ubuntu-latest
-    needs: ci-backend
+    needs: build-shared
     steps:
       - uses: actions/checkout@v4
 
@@ -236,7 +236,7 @@ jobs:
   deploy-infra:
     name: "4. Deploy Infra → ${{ needs.build-shared.outputs.environment }}"
     runs-on: ubuntu-latest
-    needs: [build-shared, ci-frontend]
+    needs: [build-shared, ci-backend, ci-frontend]
     outputs:
       api_url: ${{ steps.outputs.outputs.api_url }}
       environment: ${{ needs.build-shared.outputs.environment }}
@@ -397,13 +397,23 @@ jobs:
             --no-cli-pager)
           echo "Registered task definition: ${NEW_TASK_DEF_ARN}"
 
-          # Update service to the new task definition (image pinned to ${{ github.sha }})
-          aws ecs update-service \
+          # Check current desired count — on first deploy, Terraform may have tasks stuck
+          # on a missing image. Ensure desired count is at least 1 so the new deployment starts.
+          CURRENT_DESIRED=$(aws ecs describe-services \
             --cluster ${CLUSTER} \
-            --service ${SERVICE} \
-            --task-definition ${NEW_TASK_DEF_ARN} \
-            --force-new-deployment \
-            --no-cli-pager
+            --services ${SERVICE} \
+            --query 'services[0].desiredCount' \
+            --output text \
+            --no-cli-pager)
+
+          UPDATE_ARGS="--cluster ${CLUSTER} --service ${SERVICE} --task-definition ${NEW_TASK_DEF_ARN} --force-new-deployment --no-cli-pager"
+          if [ "${CURRENT_DESIRED}" = "0" ] || [ -z "${CURRENT_DESIRED}" ]; then
+            UPDATE_ARGS="${UPDATE_ARGS} --desired-count 2"
+            echo "Service has 0 desired tasks — setting desired count to 2"
+          fi
+
+          # Update service to the new task definition (image pinned to ${{ github.sha }})
+          eval "aws ecs update-service ${UPDATE_ARGS}"
 
           echo "Waiting for ECS service to stabilize (timeout: 10 min)..."
           aws ecs wait services-stable --cluster ${CLUSTER} --services ${SERVICE}
