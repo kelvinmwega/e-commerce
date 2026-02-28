@@ -114,6 +114,10 @@ resource "aws_ecs_task_definition" "frontend" {
           value = var.environment == "prod" ? "production" : "development"
         },
         {
+          name  = "HOSTNAME"
+          value = "0.0.0.0"
+        },
+        {
           name  = "NEXT_PUBLIC_API_URL"
           value = var.api_url
         },
@@ -139,7 +143,7 @@ resource "aws_ecs_task_definition" "frontend" {
       }
 
       healthCheck = {
-        command     = ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health || exit 1"]
+        command     = ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
         interval    = 30
         timeout     = 10
         retries     = 5

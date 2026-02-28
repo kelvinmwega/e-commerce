@@ -87,7 +87,7 @@ EXPOSE 3000
 # start-period aligns with ECS task definition startPeriod — gives Next.js time to initialise
 # Uses -q -O /dev/null because Alpine's BusyBox wget does not support --spider or --no-verbose
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=5 \
-  CMD wget -q -O /dev/null http://localhost:3000/api/health || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1
 
 # server.js lives at apps/frontend/server.js inside the standalone output
 CMD ["node", "apps/frontend/server.js"]

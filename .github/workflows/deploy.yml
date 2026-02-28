@@ -377,8 +377,9 @@ jobs:
           TASK_FAMILY="carparts-frontend-${ENV}"
           IMAGE="${{ steps.ecr.outputs.registry }}/carparts-frontend-${ENV}:${{ github.sha }}"
 
-          # Fetch current task definition and swap image to the newly pushed SHA-tagged image.
-          # This avoids the :latest race condition where ECS starts tasks before the image is available.
+          # Fetch current task definition and swap only the image to the newly pushed
+          # SHA-tagged image. All other fields (health check, env vars, resources) are
+          # managed by Terraform — CI should not drift them.
           TASK_DEF=$(aws ecs describe-task-definition \
             --task-definition ${TASK_FAMILY} \
             --query 'taskDefinition' \
