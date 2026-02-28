@@ -141,9 +141,9 @@ resource "aws_ecs_task_definition" "frontend" {
       healthCheck = {
         command     = ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1"]
         interval    = 30
-        timeout     = 5
-        retries     = 3
-        startPeriod = 60
+        timeout     = 10
+        retries     = 5
+        startPeriod = 120
       }
     }
   ])
@@ -162,7 +162,7 @@ resource "aws_ecs_service" "frontend" {
   desired_count                     = var.desired_count
   launch_type                       = "FARGATE"
   platform_version                  = "LATEST"
-  health_check_grace_period_seconds = 60
+  health_check_grace_period_seconds = 180
   enable_execute_command            = var.enable_ecs_exec
 
   deployment_maximum_percent         = 200
@@ -170,7 +170,7 @@ resource "aws_ecs_service" "frontend" {
 
   deployment_circuit_breaker {
     enable   = true
-    rollback = true
+    rollback = false
   }
 
   network_configuration {
