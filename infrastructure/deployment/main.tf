@@ -459,20 +459,23 @@ module "ecs_service" {
   count  = var.enable_frontend_ecs ? 1 : 0
   source = "./modules/ecs-service"
 
-  project_name          = local.project_name
-  environment           = var.environment
-  aws_region            = var.aws_region
-  vpc_id                = module.networking.vpc_id
-  ecs_cluster_id        = module.ecs_cluster[0].cluster_id
-  ecs_cluster_name      = module.ecs_cluster[0].cluster_name
-  ecr_repository_url    = module.ecr[0].repository_url
-  image_tag             = var.frontend_image_tag
-  cpu                   = var.frontend_cpu
-  memory                = var.frontend_memory
-  desired_count         = var.frontend_desired_count
-  min_capacity          = var.frontend_min_capacity
-  max_capacity          = var.frontend_max_capacity
-  private_subnet_ids    = module.networking.private_subnet_ids
+  project_name       = local.project_name
+  environment        = var.environment
+  aws_region         = var.aws_region
+  vpc_id             = module.networking.vpc_id
+  ecs_cluster_id     = module.ecs_cluster[0].cluster_id
+  ecs_cluster_name   = module.ecs_cluster[0].cluster_name
+  ecr_repository_url = module.ecr[0].repository_url
+  image_tag          = var.frontend_image_tag
+  cpu                = var.frontend_cpu
+  memory             = var.frontend_memory
+  desired_count      = var.frontend_desired_count
+  min_capacity       = var.frontend_min_capacity
+  max_capacity       = var.frontend_max_capacity
+  # Without a NAT gateway, ECS tasks in private subnets have no internet access and
+  # cannot reach the API Gateway invoke URL. Use public subnets + public IP instead.
+  subnet_ids            = var.enable_nat_gateway ? module.networking.private_subnet_ids : module.networking.public_subnet_ids
+  assign_public_ip      = !var.enable_nat_gateway
   target_group_arn      = module.frontend_alb[0].target_group_arn
   alb_security_group_id = module.frontend_alb[0].security_group_id
   api_url               = module.api_gateway.invoke_url

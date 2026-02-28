@@ -69,9 +69,15 @@ variable "max_capacity" {
   default     = 10
 }
 
-variable "private_subnet_ids" {
-  description = "Private subnet IDs for ECS tasks"
+variable "subnet_ids" {
+  description = "Subnet IDs for ECS tasks (public subnets when no NAT gateway, private subnets otherwise)"
   type        = list(string)
+}
+
+variable "assign_public_ip" {
+  description = "Assign a public IP to ECS tasks (required when using public subnets without a NAT gateway)"
+  type        = bool
+  default     = false
 }
 
 variable "target_group_arn" {
