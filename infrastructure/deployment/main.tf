@@ -479,7 +479,7 @@ module "ecs_service" {
   target_group_arn      = module.frontend_alb[0].target_group_arn
   alb_security_group_id = module.frontend_alb[0].security_group_id
   api_url               = module.api_gateway.invoke_url
-  frontend_url          = var.frontend_url
+  frontend_url          = var.frontend_url != "" ? var.frontend_url : "http://${module.frontend_alb[0].alb_dns_name}"
   enable_ecs_exec       = var.environment != "prod"
   log_retention_days    = var.log_retention_days
 

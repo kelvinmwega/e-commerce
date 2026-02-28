@@ -313,9 +313,9 @@ variable "frontend_image_tag" {
 }
 
 variable "frontend_url" {
-  description = "Frontend URL for NEXTAUTH_URL (e.g., https://app.carparts.example.com)"
+  description = "Frontend URL for NEXTAUTH_URL (e.g., https://app.carparts.example.com). Leave empty to auto-derive from ALB DNS."
   type        = string
-  default     = "http://localhost:3000"
+  default     = ""
 }
 
 variable "frontend_acm_certificate_arn" {
