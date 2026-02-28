@@ -4,10 +4,9 @@ name: Destroy Infrastructure
 #
 # This workflow will destroy:
 # - Backend: All AWS infrastructure (Lambdas, API Gateway, S3, Secrets, MongoDB Atlas)
-# - Frontend: Optionally remove Vercel deployments (projects persist)
+# - Frontend: Optionally cleanup ECS/ECR resources (infra managed by Terraform)
 #
 # Required GitHub Secrets:
-#   Backend (AWS):
 #   - AWS_ACCESS_KEY_ID
 #   - AWS_SECRET_ACCESS_KEY
 #   - MONGODB_URI
@@ -15,11 +14,6 @@ name: Destroy Infrastructure
 #   - MONGODB_ATLAS_PUBLIC_KEY
 #   - MONGODB_ATLAS_PRIVATE_KEY
 #   - MONGODB_ATLAS_PROJECT_ID
-#
-#   Frontend (Vercel):
-#   - VERCEL_TOKEN
-#   - VERCEL_ORG_ID
-#   - VERCEL_PROJECT_ID
 #
 # Usage:
 #   1. Go to Actions tab in GitHub
@@ -359,14 +353,13 @@ jobs:
             exit 1
           fi
 
-  # Clean up Vercel deployments
+  # Clean up frontend ECS resources and ECR images
   destroy-frontend:
-    name: Cleanup Frontend Deployments (${{ github.event.inputs.environment }})
+    name: Cleanup Frontend ECS (${{ github.event.inputs.environment }})
     runs-on: ubuntu-latest
     if: github.event.inputs.destroy_frontend == 'true'
 
     steps:
-      # Validate confirmation
       - name: Validate confirmation
         run: |
           if [ "${{ github.event.inputs.confirm_destroy }}" != "DESTROY" ]; then
@@ -379,53 +372,53 @@ jobs:
       - name: Cleanup warning
         run: |
           echo "=========================================="
-          echo "  CLEANING UP VERCEL DEPLOYMENTS"
+          echo "  CLEANING UP FRONTEND ECS RESOURCES"
           echo "=========================================="
           echo "Environment: ${{ github.event.inputs.environment }}"
           echo ""
-          echo "Note: Vercel projects are not deleted,"
-          echo "only deployments will be removed."
+          echo "Note: ECS infrastructure is managed by Terraform."
+          echo "This job cleans up ECR images only."
+          echo "Run destroy-backend with frontend modules to"
+          echo "destroy the full ECS infrastructure."
           echo ""
           echo "Proceeding in 3 seconds..."
           sleep 3
 
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
 
-      # Install Vercel CLI
-      - name: Install Vercel CLI
-        run: npm install --global vercel@latest
-
-      # List and optionally remove deployments
-      - name: List Vercel Deployments
-        id: list-deployments
+      - name: Cleanup ECR images
+        continue-on-error: true
         run: |
-          echo "Fetching deployments for ${{ github.event.inputs.environment }}..."
+          ENVIRONMENT="${{ github.event.inputs.environment == 'Production' && 'prod' || 'test' }}"
+          REPO_NAME="carparts-frontend-${ENVIRONMENT}"
 
-          vercel list --token=${{ secrets.VERCEL_TOKEN }} || echo "Could not list deployments"
+          echo "Listing images in ${REPO_NAME}..."
+          IMAGES=$(aws ecr list-images --repository-name ${REPO_NAME} --query 'imageIds[*]' --output json 2>/dev/null || echo "[]")
 
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Vercel Deployments" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Vercel projects and deployments can be managed from:" >> $GITHUB_STEP_SUMMARY
-          echo "https://vercel.com/dashboard" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Note:** This workflow does not automatically delete Vercel deployments." >> $GITHUB_STEP_SUMMARY
-          echo "To remove deployments, visit the Vercel dashboard." >> $GITHUB_STEP_SUMMARY
+          if [ "${IMAGES}" != "[]" ] && [ -n "${IMAGES}" ]; then
+            echo "Deleting images from ${REPO_NAME}..."
+            aws ecr batch-delete-image \
+              --repository-name ${REPO_NAME} \
+              --image-ids "${IMAGES}" \
+              --no-cli-pager || echo "Could not delete images"
+          else
+            echo "No images found in ${REPO_NAME}"
+          fi
 
       - name: Frontend Cleanup Summary
         run: |
-          echo "# Frontend Deployments Status" >> $GITHUB_STEP_SUMMARY
+          echo "# Frontend ECS Cleanup" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "## ℹ️ Manual Action Required" >> $GITHUB_STEP_SUMMARY
+          echo "ECR images have been cleaned up." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Vercel deployments are not automatically deleted by this workflow." >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "To remove frontend deployments:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Visit [Vercel Dashboard](https://vercel.com/dashboard)" >> $GITHUB_STEP_SUMMARY
-          echo "2. Select your project" >> $GITHUB_STEP_SUMMARY
-          echo "3. Go to Deployments tab" >> $GITHUB_STEP_SUMMARY
-          echo "4. Delete unwanted deployments" >> $GITHUB_STEP_SUMMARY
+          echo "**Note:** ECS cluster, service, ALB, and CloudFront are managed" >> $GITHUB_STEP_SUMMARY
+          echo "by Terraform. Use \`terraform destroy\` or the destroy-backend job" >> $GITHUB_STEP_SUMMARY
+          echo "to remove the full infrastructure." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Environment:** \`${{ github.event.inputs.environment }}\`" >> $GITHUB_STEP_SUMMARY
 
@@ -451,9 +444,9 @@ jobs:
           fi
 
           if [ "${{ github.event.inputs.destroy_frontend }}" == "true" ]; then
-            echo "| Frontend (Vercel) | ${{ needs.destroy-frontend.result }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| Frontend (ECS/ECR) | ${{ needs.destroy-frontend.result }} |" >> $GITHUB_STEP_SUMMARY
           else
-            echo "| Frontend (Vercel) | skipped |" >> $GITHUB_STEP_SUMMARY
+            echo "| Frontend (ECS/ECR) | skipped |" >> $GITHUB_STEP_SUMMARY
           fi
 
           echo "" >> $GITHUB_STEP_SUMMARY

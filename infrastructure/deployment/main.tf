@@ -406,3 +406,107 @@ module "observability" {
 
   tags = local.common_tags
 }
+
+# =============================================================================
+# FRONTEND INFRASTRUCTURE (ECS Fargate + CloudFront)
+# =============================================================================
+
+# --- ECR Repository ---
+module "ecr" {
+  count  = var.enable_frontend_ecs ? 1 : 0
+  source = "./modules/ecr"
+
+  project_name = local.project_name
+  environment  = var.environment
+  kms_key_arn  = module.security.kms_s3_key_id
+
+  tags = local.common_tags
+}
+
+# --- ECS Cluster ---
+module "ecs_cluster" {
+  count  = var.enable_frontend_ecs ? 1 : 0
+  source = "./modules/ecs-cluster"
+
+  project_name              = local.project_name
+  environment               = var.environment
+  enable_container_insights = var.environment == "prod"
+  log_retention_days        = var.log_retention_days
+
+  tags = local.common_tags
+}
+
+# --- Application Load Balancer ---
+module "frontend_alb" {
+  count  = var.enable_frontend_ecs ? 1 : 0
+  source = "./modules/frontend-alb"
+
+  project_name        = local.project_name
+  environment         = var.environment
+  vpc_id              = module.networking.vpc_id
+  public_subnet_ids   = module.networking.public_subnet_ids
+  acm_certificate_arn = var.frontend_acm_certificate_arn
+
+  tags = local.common_tags
+}
+
+# --- ECS Service (Next.js Frontend) ---
+module "ecs_service" {
+  count  = var.enable_frontend_ecs ? 1 : 0
+  source = "./modules/ecs-service"
+
+  project_name          = local.project_name
+  environment           = var.environment
+  aws_region            = var.aws_region
+  vpc_id                = module.networking.vpc_id
+  ecs_cluster_id        = module.ecs_cluster[0].cluster_id
+  ecs_cluster_name      = module.ecs_cluster[0].cluster_name
+  ecr_repository_url    = module.ecr[0].repository_url
+  image_tag             = var.frontend_image_tag
+  cpu                   = var.frontend_cpu
+  memory                = var.frontend_memory
+  desired_count         = var.frontend_desired_count
+  min_capacity          = var.frontend_min_capacity
+  max_capacity          = var.frontend_max_capacity
+  private_subnet_ids    = module.networking.private_subnet_ids
+  target_group_arn      = module.frontend_alb[0].target_group_arn
+  alb_security_group_id = module.frontend_alb[0].security_group_id
+  api_url               = module.api_gateway.invoke_url
+  frontend_url          = var.frontend_url
+  enable_ecs_exec       = var.environment != "prod"
+  log_retention_days    = var.log_retention_days
+
+  # Deployment strategy: CANARY in prod (10% → bake 5min → 100% → bake 15min),
+  # ROLLING in test (fast iteration, single task, no need for gradual rollout)
+  deployment_strategy          = var.environment == "prod" ? "CANARY" : "ROLLING"
+  deployment_bake_time_minutes = 15
+  canary_percent               = 10
+  canary_bake_time_minutes     = 5
+
+  secrets      = []
+  secrets_arns = [module.security.secret_arns["jwt_secret"]]
+
+  tags = local.common_tags
+
+  depends_on = [module.frontend_alb]
+}
+
+# --- CloudFront CDN (Optional) ---
+module "frontend_cloudfront" {
+  count  = var.enable_frontend_ecs && var.enable_frontend_cloudfront ? 1 : 0
+  source = "./modules/frontend-cloudfront"
+
+  project_name               = local.project_name
+  environment                = var.environment
+  alb_dns_name               = module.frontend_alb[0].alb_dns_name
+  price_class                = var.frontend_cloudfront_price_class
+  domain_aliases             = var.frontend_domain_aliases
+  acm_certificate_arn        = var.frontend_acm_certificate_arn
+  origin_protocol_policy     = var.frontend_acm_certificate_arn != "" ? "https-only" : "http-only"
+  origin_custom_header_value = "carparts-${var.environment}"
+  waf_web_acl_arn            = var.enable_waf ? module.security.waf_web_acl_arn : ""
+
+  tags = local.common_tags
+
+  depends_on = [module.frontend_alb]
+}

@@ -41,13 +41,12 @@ const serverSchema = z.object({
       // Handle empty string or undefined
       if (!val || val === '') {
         // Provide default for build-time validation
-        // At runtime, NextAuth v4 auto-detects deployment URL on Vercel
         return 'http://localhost:3000';
       }
       return val;
     })
     .describe(
-      'Base URL of your Next.js app. NextAuth v4 auto-detects this on Vercel at runtime.'
+      'Base URL of your Next.js app. Set explicitly via NEXTAUTH_URL env var.'
     )
 });
 
@@ -56,8 +55,7 @@ const serverSchema = z.object({
  * Throws error if validation fails
  */
 function validateEnv() {
-  const isProduction =
-    process.env.NODE_ENV === 'production' && process.env.VERCEL;
+  const isProduction = process.env.NODE_ENV === 'production';
 
   // Client-side variables (available in browser)
   const clientEnv = clientSchema.safeParse({
@@ -94,7 +92,7 @@ function validateEnv() {
       console.error('\n💡 Tip: Generate a secure NEXTAUTH_SECRET with:');
       console.error('   openssl rand -base64 32\n');
       console.error(
-        '   Then set it in your .env.local file or Vercel project settings.\n'
+        '   Then set it in your .env.local file or ECS task environment.\n'
       );
     }
 
@@ -107,7 +105,7 @@ function validateEnv() {
   if (isProduction && !serverEnv.data.NEXTAUTH_SECRET) {
     console.warn('⚠️ NEXTAUTH_SECRET is not set in production!');
     console.warn(
-      'Set it in Vercel Dashboard: Settings → Environment Variables'
+      'Set NEXTAUTH_SECRET in ECS task definition environment variables.'
     );
     console.warn(
       'Authentication features will not work until this is configured.'

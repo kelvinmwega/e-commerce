@@ -47,6 +47,12 @@ _Modern, cloud-native e-commerce platform for automotive parts built with AWS La
   - [Backend Deployment](#backend-deployment)
   - [Frontend Deployment](#frontend-deployment)
 - [Project Structure](#-project-structure)
+- [Package Management](#-package-management)
+  - [How npm Workspaces Works](#how-npm-workspaces-works)
+  - [The Golden Rules](#the-golden-rules)
+  - [Adding and Removing Dependencies](#adding-and-removing-dependencies)
+  - [Lambda Layer — The Exception](#lambda-layer--the-exception)
+  - [Understanding node_modules Layout](#understanding-node_modules-layout)
 - [Testing](#-testing)
 - [Scripts Reference](#-scripts-reference)
 - [CI/CD Configuration](#-cicd-configuration)
@@ -560,6 +566,159 @@ car-parts-ecommerce/
 ├── .github/workflows/       # CI/CD pipelines
 ├── package.json            # Root workspace manager
 └── CLAUDE.md               # AI development guide
+```
+
+---
+
+## 📋 Package Management
+
+This project uses **npm workspaces** (npm v7+). Understanding how it manages packages prevents a whole class of "works on my machine" bugs.
+
+### How npm Workspaces Works
+
+npm workspaces installs all dependencies from every `package.json` in the repo into a **single, hoisted `node_modules/`** at the repository root. Each workspace package (`apps/frontend`, `apps/backend`, `packages/shared-types`) appears there as a symlink:
+
+```
+node_modules/
+├── @car-parts/
+│   ├── backend      → symlink to ../../apps/backend
+│   ├── frontend     → symlink to ../../apps/frontend
+│   └── shared-types → symlink to ../../packages/shared-types
+├── react/           ← single copy, shared by all workspaces
+├── typescript/      ← single copy, shared by all workspaces
+└── next/            ← hoisted here (or workspace-local if version conflict)
+```
+
+A **single `package-lock.json` at the root** is the source of truth for every install across the entire monorepo.
+
+### The Golden Rules
+
+> ⚠️ Breaking these rules causes version drift, duplicate packages, and Docker build inconsistencies.
+
+| Rule                   | Correct                          | Wrong                                   |
+| ---------------------- | -------------------------------- | --------------------------------------- |
+| Install location       | Always from **repo root**        | `cd apps/frontend && npm install`       |
+| Lock files             | One at **root only**             | Never commit workspace-level lock files |
+| Workspace commands     | `npm run build -w apps/frontend` | `cd apps/frontend && npm run build`     |
+| CI installs            | `npm ci` at **root**             | `npm ci` inside a workspace             |
+| Add a dep to workspace | `npm install X -w apps/frontend` | `cd apps/frontend && npm install X`     |
+
+```bash
+# ✅ CORRECT — always from repo root
+npm install
+npm ci
+npm run build -w apps/frontend
+npm install axios -w apps/frontend
+
+# ❌ WRONG — bypasses workspace, causes isolated installs
+cd apps/frontend && npm install
+cd apps/backend && npm install
+```
+
+### Adding and Removing Dependencies
+
+Always run these commands from the **repository root**:
+
+```bash
+# ─── FRONTEND ──────────────────────────────────────────────
+# Add a runtime dependency
+npm install <package> -w apps/frontend
+
+# Add a dev dependency
+npm install <package> -D -w apps/frontend
+
+# Remove a dependency
+npm uninstall <package> -w apps/frontend
+
+# ─── BACKEND ───────────────────────────────────────────────
+# Add a runtime dependency
+npm install <package> -w apps/backend
+
+# Add a dev dependency
+npm install <package> -D -w apps/backend
+
+# Remove a dependency
+npm uninstall <package> -w apps/backend
+
+# ─── SHARED TYPES ──────────────────────────────────────────
+npm install <package> -D -w packages/shared-types
+
+# ─── ROOT (shared dev tooling across all workspaces) ───────
+# Packages like eslint, prettier, typescript, husky live here
+npm install <package> -D
+```
+
+**Where dependencies belong in `package.json`:**
+
+| Category             | Where to declare                | Examples                                     |
+| -------------------- | ------------------------------- | -------------------------------------------- |
+| Shared tooling       | Root `devDependencies`          | `typescript`, `prettier`, `eslint`, `husky`  |
+| Frontend runtime     | `apps/frontend/dependencies`    | `next`, `react`, `zustand`, `next-auth`      |
+| Frontend dev         | `apps/frontend/devDependencies` | `tailwindcss`, `@playwright/test`, `jest`    |
+| Backend runtime      | `apps/backend/dependencies`     | `mongodb`, `bcrypt`, `jsonwebtoken`, `middy` |
+| Backend dev          | `apps/backend/devDependencies`  | `esbuild`, `@types/aws-lambda`, `ts-jest`    |
+| Lambda layer runtime | Built by `build-layer.sh`       | Never in workspace — see below               |
+
+**Useful inspection commands:**
+
+```bash
+# Check what a workspace has installed (top-level only)
+npm ls --workspace=apps/frontend --depth=0
+npm ls --workspace=apps/backend  --depth=0
+
+# Update a specific package in one workspace
+npm update next -w apps/frontend
+
+# Update all deps in one workspace
+npm update --workspace=apps/frontend
+
+# Audit for vulnerabilities
+npm audit
+npm audit fix
+```
+
+### Lambda Layer — The Exception
+
+The Lambda Layer at `apps/backend/layers/shared/` is **not a workspace member**. It has its own isolated `package.json`, `package-lock.json`, and `node_modules/` specifically for the AWS Lambda runtime environment. Its dependencies get zipped and deployed to AWS — they must not be affected by workspace deduplication.
+
+```bash
+# ✅ Only case where you cd into a subdirectory and run npm install directly
+cd apps/backend/layers/shared
+npm install <package>
+cd ../../..    # always return to root when done
+```
+
+Its `node_modules/` is gitignored by the root `.gitignore` (`node_modules/` pattern matches at any depth). Its `package-lock.json` **is committed** — it governs reproducible Lambda layer builds in CI.
+
+### Understanding node_modules Layout
+
+After a clean `npm install` from root, you may see `apps/frontend/node_modules/` exist alongside the root `node_modules/`. This is **expected and correct** — npm places packages there when they have version conflicts that prevent them from being hoisted to root (e.g., `next`, `tailwindcss`, and some `eslint-plugin-*` packages bring internal deps at pinned versions incompatible with root-level versions).
+
+**The key distinction:**
+
+|                      | Workspace-local (correct)           | Rogue isolated install (wrong)    |
+| -------------------- | ----------------------------------- | --------------------------------- |
+| Created by           | `npm install` from **root**         | `cd apps/frontend && npm install` |
+| Governed by          | Root `package-lock.json`            | Its own independent resolution    |
+| Version drift risk   | None                                | Yes — resolves independently      |
+| Visible to workspace | Yes (`npm ls --workspace` shows it) | No                                |
+
+**Diagnostic command** — run this if you suspect a rogue install:
+
+```bash
+# Lists all node_modules directories in the repo
+# Should only show root node_modules/ and Lambda layer:
+find . -name "node_modules" \
+  -not -path "*/.git/*" \
+  -not -path "*/node_modules/node_modules/*" \
+  -maxdepth 5
+```
+
+If you see `./apps/frontend/node_modules` or `./apps/backend/node_modules` in the output **and** these were created by a direct `cd ... && npm install`, fix it:
+
+```bash
+rm -rf apps/frontend/node_modules    # remove the rogue install
+npm install                           # rebuild from root with correct hoisting
 ```
 
 ---

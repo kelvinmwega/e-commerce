@@ -459,165 +459,133 @@ jobs:
           echo "| **Health** | ${{ steps.health_check.outputs.health_status || 'unknown' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **API URL** | ${{ steps.outputs.outputs.api_url }} |" >> $GITHUB_STEP_SUMMARY
 
-  # Deploy frontend to Vercel
+  # Deploy frontend to AWS ECS Fargate
   deploy-frontend:
-    name: Deploy Frontend to ${{ github.ref == 'refs/heads/main' && 'Production' || 'Preview' }}
+    name: Deploy Frontend to ECS (${{ github.ref == 'refs/heads/main' && 'prod' || 'test' }})
     runs-on: ubuntu-latest
     needs: [build-shared, test-frontend, deploy-backend]
     if:
       github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref ==
       'refs/heads/develop')
     outputs:
-      deployment_url: ${{ steps.deploy.outputs.PREVIEW_URL }}
+      frontend_url: ${{ steps.deploy-info.outputs.frontend_url }}
       environment: ${{ steps.set-env.outputs.environment }}
+
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'test' }}
 
     steps:
       - name: Deployment banner
         run: |
           echo "=========================================="
-          echo "  AUTOMATIC DEPLOYMENT"
+          echo "  DEPLOYING FRONTEND TO AWS ECS"
           echo "=========================================="
           echo "Branch: ${{ github.ref_name }}"
-          echo "Environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}"
+          echo "Environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'test' }}"
           echo "Commit: ${{ github.sha }}"
           echo "=========================================="
 
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Set environment based on branch
       - name: Set environment
         id: set-env
         run: |
           if [ "${{ github.ref }}" == "refs/heads/main" ]; then
-            echo "environment=production" >> $GITHUB_OUTPUT
+            echo "environment=prod" >> $GITHUB_OUTPUT
           else
-            echo "environment=preview" >> $GITHUB_OUTPUT
+            echo "environment=test" >> $GITHUB_OUTPUT
           fi
 
-      # Download pre-built shared types
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
       - name: Download shared types
         uses: actions/download-artifact@v4
         with:
           name: shared-types-${{ github.sha }}
           path: packages/shared-types/dist/
 
-      # Setup Node.js for npm install
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "npm"
+          context: .
+          file: ./apps/frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/carparts-frontend-${{ steps.set-env.outputs.environment }}:${{ github.sha }}
+            ${{ steps.login-ecr.outputs.registry }}/carparts-frontend-${{ steps.set-env.outputs.environment }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ needs.deploy-backend.outputs.api_url }}
 
-      # Install monorepo dependencies (required for local packages like @car-parts/shared-types)
-      - name: Install dependencies
-        run: npm ci --prefer-offline
-
-      # Install Vercel CLI (required for local build and deployment)
-      - name: Install Vercel CLI
-        run: npm install --global vercel@latest
-
-      # Pull Vercel project configuration
-      - name: Pull Vercel Environment Information
-        working-directory: ./apps/frontend
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Deploy to ECS
         run: |
-          if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
-            vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
-          else
-            vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+          CLUSTER="carparts-frontend-${{ steps.set-env.outputs.environment }}"
+          SERVICE="carparts-frontend-${{ steps.set-env.outputs.environment }}"
+
+          echo "🚀 Updating ECS service ${SERVICE}..."
+
+          aws ecs update-service \
+            --cluster ${CLUSTER} \
+            --service ${SERVICE} \
+            --force-new-deployment \
+            --no-cli-pager
+
+          echo "⏳ Waiting for service to stabilize..."
+          aws ecs wait services-stable \
+            --cluster ${CLUSTER} \
+            --services ${SERVICE}
+
+          echo "✅ ECS deployment complete"
+
+      - name: Invalidate CloudFront cache
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          DISTRIBUTION_ID="${{ secrets.CLOUDFRONT_DISTRIBUTION_ID_PROD }}"
+          if [ -n "${DISTRIBUTION_ID}" ]; then
+            aws cloudfront create-invalidation \
+              --distribution-id ${DISTRIBUTION_ID} \
+              --paths "/*" \
+              --no-cli-pager
           fi
 
-      # Build project locally with environment variables
-      # This ensures @car-parts/shared-types (local monorepo package) is available
-      - name: Build Project Artifacts
-        working-directory: ./apps/frontend
-        env:
-          NEXT_PUBLIC_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-          NEXTAUTH_URL: https://placeholder.vercel.app
+      - name: Get deployment info
+        id: deploy-info
         run: |
-          echo "📦 Building project with environment variables..."
-          echo "  - NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}"
-          echo "  - NEXTAUTH_SECRET: ****** (set)"
-          echo "  - NEXTAUTH_URL: ${NEXTAUTH_URL}"
+          ALB_DNS=$(aws elbv2 describe-load-balancers \
+            --names "carparts-fe-${{ steps.set-env.outputs.environment }}" \
+            --query 'LoadBalancers[0].DNSName' \
+            --output text 2>/dev/null || echo "pending")
 
-          # Create .env.production.local with build-time env vars
-          echo "# Auto-generated by GitHub Actions" > .env.production.local
-          echo "NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}" >> .env.production.local
-          echo "NEXTAUTH_SECRET=${NEXTAUTH_SECRET}" >> .env.production.local
-          echo "NEXTAUTH_URL=${NEXTAUTH_URL}" >> .env.production.local
+          echo "frontend_url=http://${ALB_DNS}" >> $GITHUB_OUTPUT
 
-          # Build with Vercel CLI
-          if [ "${{ steps.set-env.outputs.environment }}" == "production" ]; then
-            vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
-          else
-            vercel build --token=${{ secrets.VERCEL_TOKEN }}
-          fi
-
-          echo "✅ Build completed successfully"
-
-      # Deploy pre-built project using GitHub Action
-      # Ref: https://github.com/BetaHuhn/deploy-to-vercel-action
-      # Set Vercel runtime environment variables
-      - name: Set Vercel Environment Variables
-        working-directory: ./apps/frontend
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          echo "🔧 Setting runtime environment variables in Vercel..."
-
-          # Remove existing NEXTAUTH_SECRET if it exists, then add it
-          vercel env rm NEXTAUTH_SECRET ${{ steps.set-env.outputs.environment }} --yes --token=$VERCEL_TOKEN 2>/dev/null || true
-          echo "${{ secrets.NEXTAUTH_SECRET }}" | vercel env add NEXTAUTH_SECRET ${{ steps.set-env.outputs.environment }} --token=$VERCEL_TOKEN
-
-          echo "✅ Environment variables configured for ${{ steps.set-env.outputs.environment }}"
-
-      - name: Deploy to Vercel
-        id: deploy
-        uses: BetaHuhn/deploy-to-vercel-action@v1
-        with:
-          # Authentication
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          # Monorepo configuration
-          WORKING_DIRECTORY: ./apps/frontend
-          # Deploy pre-built artifacts (skip Vercel's build step)
-          PREBUILT: true
-          # Environment targeting (production vs preview)
-          PRODUCTION: ${{ steps.set-env.outputs.environment == 'production' }}
-          # GitHub integration
-          GITHUB_DEPLOYMENT: true
-          CREATE_COMMENT: true
-
-      # Deployment summary
       - name: Frontend Deployment Summary
         if: always()
         run: |
           echo "## 🌐 Frontend Deployed to ${{ steps.set-env.outputs.environment }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🚀 Deployment URLs" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Service | URL |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-----|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Frontend** | [${{ steps.deploy.outputs.PREVIEW_URL }}](${{ steps.deploy.outputs.PREVIEW_URL }}) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Frontend** | ${{ steps.deploy-info.outputs.frontend_url }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Backend API** | ${{ needs.deploy-backend.outputs.api_url }} |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📋 Deployment Details" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Platform** | AWS ECS Fargate |" >> $GITHUB_STEP_SUMMARY
           echo "| **Environment** | \`${{ steps.set-env.outputs.environment }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Image Tag** | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| **Branch** | \`${{ github.ref_name }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Commit** | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Deployment ID** | \`${{ steps.deploy.outputs.DEPLOYMENT_ID }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### ℹ️ Configuration" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ API URL: Configured from backend deployment output via BUILD_ENV" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Auth Secret: Configured from GitHub Secrets via BUILD_ENV" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Deployment Method: GitHub Action (BetaHuhn/deploy-to-vercel-action@v1)" >> $GITHUB_STEP_SUMMARY
