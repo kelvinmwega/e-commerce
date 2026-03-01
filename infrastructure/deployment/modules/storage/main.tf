@@ -3,7 +3,8 @@
 # =============================================================================
 
 resource "aws_s3_bucket" "products" {
-  bucket = "${var.project_name}-products-${var.environment}"
+  bucket        = "${var.project_name}-products-${var.environment}"
+  force_destroy = var.force_destroy
 
   tags = merge(
     var.tags,

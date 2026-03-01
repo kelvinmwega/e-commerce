@@ -80,6 +80,12 @@ variable "geo_restriction_locations" {
   default     = []
 }
 
+variable "force_destroy" {
+  description = "Allow bucket deletion even when it contains objects (use for non-prod environments)"
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Additional tags"
   type        = map(string)

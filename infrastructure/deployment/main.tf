@@ -146,6 +146,7 @@ module "storage" {
   kms_key_id                = module.security.kms_s3_key_id
   lifecycle_noncurrent_days = var.s3_lifecycle_noncurrent_days
   cors_allowed_origins      = var.cors_allow_origins
+  force_destroy             = var.environment != "prod"
 
   # CloudFront Configuration
   enable_cloudfront        = var.enable_cloudfront
