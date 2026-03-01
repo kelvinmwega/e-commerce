@@ -81,10 +81,25 @@ const baseHandler = async (
       const skip = parseInt(queryParams.skip || '0', 10);
 
       const rawProducts = await productsCollection
-        .find()
-        .sort({ [sortBy]: order })
-        .skip(skip)
-        .limit(limit)
+        .aggregate([
+          { $sort: { [sortBy]: order } },
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $lookup: {
+              from: 'categories',
+              localField: 'category',
+              foreignField: '_id',
+              as: 'categoryData'
+            }
+          },
+          {
+            $addFields: {
+              category: { $arrayElemAt: ['$categoryData', 0] }
+            }
+          },
+          { $project: { categoryData: 0 } }
+        ])
         .toArray();
 
       const products = rawProducts.map(p => ({
@@ -106,9 +121,27 @@ const baseHandler = async (
         return badRequest('Invalid product ID');
       }
 
-      const product = await productsCollection.findOne({
-        _id: new ObjectId(productId)
-      });
+      const results = await productsCollection
+        .aggregate([
+          { $match: { _id: new ObjectId(productId) } },
+          {
+            $lookup: {
+              from: 'categories',
+              localField: 'category',
+              foreignField: '_id',
+              as: 'categoryData'
+            }
+          },
+          {
+            $addFields: {
+              category: { $arrayElemAt: ['$categoryData', 0] }
+            }
+          },
+          { $project: { categoryData: 0 } }
+        ])
+        .toArray();
+
+      const product = results[0];
 
       if (!product) {
         return notFound('Product not found');
