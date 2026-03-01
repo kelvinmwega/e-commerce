@@ -1956,9 +1956,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 
 // Wrap AWS SDK clients
-const s3Client = captureAWSv3Client(
-  new S3Client({ region: process.env.AWS_REGION })
-);
+const s3Client = captureAWSv3Client(new S3Client({ region: process.env.AWS_REGION }));
 const secretsClient = captureAWSv3Client(
   new SecretsManagerClient({ region: process.env.AWS_REGION })
 );

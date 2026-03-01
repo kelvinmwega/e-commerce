@@ -390,8 +390,7 @@ const params = {
 const params = {
   TableName: 'carparts-data-test',
   IndexName: 'GSI2-ProductSearch',
-  KeyConditionExpression:
-    'EntityType = :type AND begins_with(ProductName, :search)',
+  KeyConditionExpression: 'EntityType = :type AND begins_with(ProductName, :search)',
   ExpressionAttributeValues: {
     ':type': 'PRODUCT',
     ':search': 'Brake'
@@ -553,12 +552,8 @@ export async function queryByPK(PK: string, SKPrefix?: string) {
 
   const params: any = {
     TableName: getTableName(),
-    KeyConditionExpression: SKPrefix
-      ? 'PK = :pk AND begins_with(SK, :sk)'
-      : 'PK = :pk',
-    ExpressionAttributeValues: SKPrefix
-      ? { ':pk': PK, ':sk': SKPrefix }
-      : { ':pk': PK }
+    KeyConditionExpression: SKPrefix ? 'PK = :pk AND begins_with(SK, :sk)' : 'PK = :pk',
+    ExpressionAttributeValues: SKPrefix ? { ':pk': PK, ':sk': SKPrefix } : { ':pk': PK }
   };
 
   const result = await client.send(new QueryCommand(params));
@@ -590,11 +585,7 @@ export async function queryGSI(
 /**
  * Helper: Update item
  */
-export async function updateItem(
-  PK: string,
-  SK: string,
-  updates: Record<string, any>
-) {
+export async function updateItem(PK: string, SK: string, updates: Record<string, any>) {
   const client = getDynamoDBClient();
 
   // Build update expression
@@ -746,21 +737,16 @@ const user = await getItem(userId, 'PROFILE');
 
 ```typescript
 // Get products by category
-const products = await productsCollection
-  .find({ category: categoryId })
-  .limit(20)
-  .toArray();
+const products = await productsCollection.find({ category: categoryId }).limit(20).toArray();
 ```
 
 **After** (DynamoDB):
 
 ```typescript
 // Get products by category (GSI3)
-const products = await queryGSI(
-  'GSI3-CategoryProducts',
-  'CategoryId = :categoryId',
-  { ':categoryId': `CATEGORY#${categoryId}` }
-);
+const products = await queryGSI('GSI3-CategoryProducts', 'CategoryId = :categoryId', {
+  ':categoryId': `CATEGORY#${categoryId}`
+});
 ```
 
 ### Migration Checklist per Lambda
@@ -1140,11 +1126,7 @@ environment_variables = {
 
 ```typescript
 import { mockClient } from 'aws-sdk-client-mock';
-import {
-  DynamoDBDocumentClient,
-  QueryCommand,
-  PutCommand
-} from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, QueryCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 
 const ddbMock = mockClient(DynamoDBDocumentClient);
 

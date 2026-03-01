@@ -915,10 +915,7 @@ import { Product, Category } from '@/types/product';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
 // Generic fetch wrapper with error handling
-async function fetchAPI<T>(
-  endpoint: string,
-  options?: RequestInit
-): Promise<T> {
+async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_URL}${endpoint}`;
 
   const response = await fetch(url, {
@@ -957,10 +954,7 @@ export async function getProduct(id: string): Promise<Product> {
   return fetchAPI<Product>(`/product/${id}`);
 }
 
-export async function createProduct(
-  data: FormData,
-  token: string
-): Promise<Product> {
+export async function createProduct(data: FormData, token: string): Promise<Product> {
   const response = await fetch(`${API_URL}/product/create`, {
     method: 'POST',
     headers: {
@@ -985,10 +979,7 @@ export async function getCategory(id: string): Promise<Category> {
   return fetchAPI<Category>(`/category/${id}`);
 }
 
-export async function createCategory(
-  name: string,
-  token: string
-): Promise<Category> {
+export async function createCategory(name: string, token: string): Promise<Category> {
   return fetchAPI<Category>('/category/create', {
     method: 'POST',
     headers: {
@@ -1212,7 +1203,7 @@ import { Button } from "@/components/ui/button"
 const [email, setEmail] = useState('');
 const [error, setError] = useState('');
 
-const handleSubmit = e => {
+const handleSubmit = (e) => {
   e.preventDefault();
   if (!email) setError('Email required');
   // submit logic
@@ -1220,11 +1211,7 @@ const handleSubmit = e => {
 
 return (
   <form onSubmit={handleSubmit}>
-    <input
-      type="email"
-      value={email}
-      onChange={e => setEmail(e.target.value)}
-    />
+    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
     {error && <span>{error}</span>}
     <button type="submit">Submit</button>
   </form>
@@ -1384,7 +1371,7 @@ export default function ProductDialog() {
     </tr>
   </thead>
   <tbody>
-    {products.map(product => (
+    {products.map((product) => (
       <tr key={product._id}>
         <td>{product.name}</td>
         <td>${product.price}</td>
@@ -1443,7 +1430,7 @@ export default function ProductsTable({ products }: { products: Product[] }) {
 **Before (custom toast):**
 
 ```javascript
-const showToast = message => {
+const showToast = (message) => {
   // Custom toast implementation
 };
 ```
@@ -1575,10 +1562,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(products);
   } catch (error) {
     console.error('Error fetching products:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch products' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 });
   }
 }
 ```
@@ -1613,16 +1597,13 @@ export async function POST(request: NextRequest) {
     backendFormData.append('price', price.toString());
     backendFormData.append('photo', photo);
 
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/product/create`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.accessToken}`
-        },
-        body: backendFormData
-      }
-    );
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/product/create`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`
+      },
+      body: backendFormData
+    });
 
     if (!response.ok) {
       throw new Error('Failed to create product');
@@ -1632,10 +1613,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(product, { status: 201 });
   } catch (error) {
     console.error('Error creating product:', error);
-    return NextResponse.json(
-      { error: 'Failed to create product' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to create product' }, { status: 500 });
   }
 }
 ```
@@ -1647,14 +1625,9 @@ export async function POST(request: NextRequest) {
 ```typescript
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/product/${params.id}`
-    );
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/product/${params.id}`);
 
     if (!response.ok) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
@@ -1663,17 +1636,11 @@ export async function GET(
     const product = await response.json();
     return NextResponse.json(product);
   } catch (error) {
-    return NextResponse.json(
-      { error: 'Failed to fetch product' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch product' }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -1681,15 +1648,12 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/product/${params.id}`,
-      {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${session.accessToken}`
-        }
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/product/${params.id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`
       }
-    );
+    });
 
     if (!response.ok) {
       throw new Error('Failed to delete product');
@@ -1697,10 +1661,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: 'Product deleted successfully' });
   } catch (error) {
-    return NextResponse.json(
-      { error: 'Failed to delete product' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to delete product' }, { status: 500 });
   }
 }
 ```
@@ -1730,14 +1691,14 @@ export async function DELETE(
 
 ```javascript
 // auth/index.js
-export const signin = user => {
+export const signin = (user) => {
   return fetch(`${API}/signin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(user)
   })
-    .then(response => response.json())
-    .catch(err => console.log(err));
+    .then((response) => response.json())
+    .catch((err) => console.log(err));
 };
 
 export const authenticate = (data, next) => {
@@ -1786,17 +1747,14 @@ export const authOptions: NextAuthOptions = {
         }
 
         // Call your backend API
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/signin`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: credentials.email,
-              password: credentials.password
-            })
-          }
-        );
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/signin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: credentials.email,
+            password: credentials.password
+          })
+        });
 
         if (!response.ok) {
           throw new Error('Invalid credentials');
@@ -2008,18 +1966,14 @@ export const useCartStore = create<CartStore>()(
     (set, get) => ({
       items: [],
 
-      addItem: item =>
-        set(state => {
-          const existingItem = state.items.find(
-            i => i.productId === item.productId
-          );
+      addItem: (item) =>
+        set((state) => {
+          const existingItem = state.items.find((i) => i.productId === item.productId);
 
           if (existingItem) {
             return {
-              items: state.items.map(i =>
-                i.productId === item.productId
-                  ? { ...i, quantity: i.quantity + item.quantity }
-                  : i
+              items: state.items.map((i) =>
+                i.productId === item.productId ? { ...i, quantity: i.quantity + item.quantity } : i
               )
             };
           }
@@ -2027,14 +1981,14 @@ export const useCartStore = create<CartStore>()(
           return { items: [...state.items, item] };
         }),
 
-      removeItem: productId =>
-        set(state => ({
-          items: state.items.filter(item => item.productId !== productId)
+      removeItem: (productId) =>
+        set((state) => ({
+          items: state.items.filter((item) => item.productId !== productId)
         })),
 
       updateQuantity: (productId, quantity) =>
-        set(state => ({
-          items: state.items.map(item =>
+        set((state) => ({
+          items: state.items.map((item) =>
             item.productId === productId ? { ...item, quantity } : item
           )
         })),
@@ -2043,10 +1997,7 @@ export const useCartStore = create<CartStore>()(
 
       getTotalPrice: () => {
         const { items } = get();
-        return items.reduce(
-          (total, item) => total + item.price * item.quantity,
-          0
-        );
+        return items.reduce((total, item) => total + item.price * item.quantity, 0);
       },
 
       getTotalItems: () => {
@@ -2222,12 +2173,8 @@ test.describe('Product browsing flow', () => {
   test('should display products on home page', async ({ page }) => {
     await page.goto('/');
 
-    await expect(
-      page.getByRole('heading', { name: /Welcome to Car Parts/i })
-    ).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: /Browse All Parts/i })
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Welcome to Car Parts/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Browse All Parts/i })).toBeVisible();
   });
 
   test('should navigate to product details', async ({ page }) => {
@@ -2237,9 +2184,7 @@ test.describe('Product browsing flow', () => {
     await firstProduct.click();
 
     await expect(page).toHaveURL(/\/products\/[a-z0-9]+/);
-    await expect(
-      page.getByRole('button', { name: /Add to Cart/i })
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /Add to Cart/i })).toBeVisible();
   });
 
   test('should add product to cart', async ({ page }) => {
@@ -2354,7 +2299,7 @@ export async function generateStaticParams() {
   // Pre-render popular products at build time
   const products = await getProducts({ limit: 100 });
 
-  return products.map(product => ({
+  return products.map((product) => ({
     id: product._id
   }));
 }
@@ -2394,11 +2339,7 @@ export const metadata: Metadata = {
 };
 
 // Dynamic metadata
-export async function generateMetadata({
-  params
-}: {
-  params: { id: string };
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const product = await getProduct(params.id);
 
   return {

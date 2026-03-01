@@ -360,10 +360,7 @@ export default withAuth(
         }
 
         // Require token for protected routes
-        if (
-          req.nextUrl.pathname.startsWith('/user') ||
-          req.nextUrl.pathname.startsWith('/admin')
-        ) {
+        if (req.nextUrl.pathname.startsWith('/user') || req.nextUrl.pathname.startsWith('/admin')) {
           return !!token;
         }
 

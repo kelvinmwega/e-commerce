@@ -117,11 +117,7 @@ Every Lambda function follows a **standardized pattern** for consistency and mai
 ```typescript
 // src/lambdas/{name}/handler.ts
 
-import {
-  APIGatewayProxyEvent,
-  APIGatewayProxyResult,
-  Context
-} from 'aws-lambda';
+import { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda';
 import middy from '@middy/core';
 import httpJsonBodyParser from '@middy/http-json-body-parser';
 import httpErrorHandler from '@middy/http-error-handler';
@@ -181,9 +177,7 @@ const baseHandler = async (
 };
 
 // 4. Export with Middy middleware
-export const handler = middy(baseHandler)
-  .use(httpJsonBodyParser())
-  .use(httpErrorHandler());
+export const handler = middy(baseHandler).use(httpJsonBodyParser()).use(httpErrorHandler());
 ```
 
 ### Key Components Explained
@@ -453,9 +447,7 @@ export async function getMongoClient(): Promise<Db> {
   }
 
   // Create new connection (cold start)
-  const credentials = await getJsonSecret<MongoDBCredentials>(
-    process.env.MONGODB_URI_SECRET
-  );
+  const credentials = await getJsonSecret<MongoDBCredentials>(process.env.MONGODB_URI_SECRET);
 
   cachedClient = new MongoClient(mongoUri, {
     serverSelectionTimeoutMS: 5000,
@@ -496,9 +488,7 @@ export async function getJsonSecret<T>(secretArn: string): Promise<T> {
 
   // Fetch from Secrets Manager
   const client = new SecretsManagerClient({ region: process.env.AWS_REGION });
-  const response = await client.send(
-    new GetSecretValueCommand({ SecretId: secretArn })
-  );
+  const response = await client.send(new GetSecretValueCommand({ SecretId: secretArn }));
 
   const value = response.SecretString;
 
@@ -536,9 +526,7 @@ export const PasswordSchema = z
   .regex(/[0-9]/, 'Password must contain at least one number');
 
 // MongoDB ObjectId validation
-export const ObjectIdSchema = z
-  .string()
-  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId format');
+export const ObjectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ObjectId format');
 
 // Pagination schema
 export const PaginationSchema = z.object({
@@ -558,9 +546,7 @@ export function validateBody<T extends z.ZodType>(
     return schema.parse(body);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const messages = error.errors.map(
-        err => `${err.path.join('.')}: ${err.message}`
-      );
+      const messages = error.errors.map((err) => `${err.path.join('.')}: ${err.message}`);
       return badRequest(`Validation failed: ${messages.join(', ')}`);
     }
     return badRequest('Invalid request body');

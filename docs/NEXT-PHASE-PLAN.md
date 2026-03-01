@@ -462,10 +462,7 @@ export class DynamoDBStack extends cdk.Stack {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
       pointInTimeRecovery: environment === 'prod',
-      removalPolicy:
-        environment === 'prod'
-          ? cdk.RemovalPolicy.RETAIN
-          : cdk.RemovalPolicy.DESTROY
+      removalPolicy: environment === 'prod' ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY
     });
 
     // GSI1: Email Lookup
@@ -518,14 +515,10 @@ const awsEnv = {
 };
 
 // Stack dependencies
-const dynamodbStack = new DynamoDBStack(
-  app,
-  `CarPartsDynamoDB-${environment}`,
-  {
-    env: awsEnv,
-    stackName: `carparts-dynamodb-${environment}`
-  }
-);
+const dynamodbStack = new DynamoDBStack(app, `CarPartsDynamoDB-${environment}`, {
+  env: awsEnv,
+  stackName: `carparts-dynamodb-${environment}`
+});
 
 const lambdaStack = new LambdaStack(app, `CarPartsLambda-${environment}`, {
   env: awsEnv,
@@ -661,11 +654,7 @@ Lambda Function (Auth, Users, Products)
 **Implementation** ([src/lambdas/authorizer/handler.ts](src/lambdas/authorizer/handler.ts)):
 
 ```typescript
-import {
-  APIGatewayAuthorizerResult,
-  APIGatewayTokenAuthorizerEvent,
-  Context
-} from 'aws-lambda';
+import { APIGatewayAuthorizerResult, APIGatewayTokenAuthorizerEvent, Context } from 'aws-lambda';
 import { verifyToken } from '@layer/jwt';
 import { createContextLogger } from '@layer/logger';
 
