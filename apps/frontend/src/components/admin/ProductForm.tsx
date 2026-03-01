@@ -197,7 +197,7 @@ export function ProductForm({
   return (
     <Dialog
       open={open}
-      onOpenChange={isOpen => {
+      onOpenChange={(isOpen: boolean) => {
         if (!isOpen) resetImageState();
         onOpenChange(isOpen);
       }}
