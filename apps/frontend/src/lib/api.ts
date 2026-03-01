@@ -213,7 +213,7 @@ export async function createProduct(
   data: FormData,
   token: string
 ): Promise<Product> {
-  const response = await fetch(`${API_URL}/product/create`, {
+  const response = await fetch(`${API_URL}/product`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
