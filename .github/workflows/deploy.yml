@@ -301,9 +301,17 @@ jobs:
           chmod +x scripts/cleanup-secrets.sh
           bash scripts/cleanup-secrets.sh carparts ${{ needs.build-shared.outputs.environment }} ${{ env.AWS_REGION }}
 
-      # Phase 1: Deploy everything EXCEPT the ECS service.
+      # Phase 1: Deploy everything EXCEPT the ECS service and frontend CloudFront.
       # ECR is created here so we have a registry to push images to.
-      # The ECS service is excluded because it needs an image that doesn't exist yet.
+      # module.ecs_service is excluded because it needs an image that doesn't exist yet.
+      # module.frontend_cloudfront is excluded because it depends on the ALB having healthy targets.
+      #
+      # Module names (from main.tf):
+      #   module.networking, module.security, module.mongodb_atlas, module.storage,
+      #   aws_lambda_layer_version.shared, module.lambda_functions (for_each),
+      #   module.api_gateway, module.observability, module.ecr, module.ecs_cluster,
+      #   module.frontend_alb
+      # Excluded: module.ecs_service, module.frontend_cloudfront
       - name: Terraform Apply (foundation — excludes ECS service)
         working-directory: ./infrastructure/deployment
         env:
@@ -322,14 +330,10 @@ jobs:
             -target=module.security \
             -target=module.mongodb_atlas \
             -target=module.storage \
-            -target=module.products_cloudfront \
-            -target=module.observability \
-            -target=module.lambda_auth \
-            -target=module.lambda_users \
-            -target=module.lambda_products \
-            -target=module.lambda_categories \
-            -target=module.lambda_health \
+            -target=aws_lambda_layer_version.shared \
+            -target=module.lambda_functions \
             -target=module.api_gateway \
+            -target=module.observability \
             -target=module.ecr \
             -target=module.ecs_cluster \
             -target=module.frontend_alb

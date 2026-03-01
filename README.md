@@ -331,15 +331,15 @@ build-shared → [ci-backend, ci-frontend] → deploy-foundation → build-push-
 
 ```mermaid
 graph TB
-  A["1. build-shared\n─────────────\nnpm ci\nBuild shared types\nResolve environment\nUpload types artifact"] --> B
+  A["1. build-shared <br />─────────────<br /> npm ci <br />Build shared types<br />Resolve environment<br />Upload types artifact"] --> B
   A --> C
-  B["2. ci-backend\n─────────────\nLint, test, type-check\nBuild Lambda functions\nBuild Lambda layer\nUpload dist artifacts"]
-  C["3. ci-frontend\n─────────────\nLint, type-check, test\nBuild Next.js\nCache .next/cache"]
-  B --> D["4. deploy-foundation\n─────────────\nTerraform targeted apply\n(ECR, VPC, Lambda, API GW,\nALB, ECS cluster)\nOutput API URL + ECR URL"]
+  B["2. ci-backend<br />─────────────<br />Lint, test, type-check<br />Build Lambda functions<br />Build Lambda layer<br />Upload dist artifacts"]
+  C["3. ci-frontend<br />─────────────<br />Lint, type-check, test<br />Build Next.js<br />Cache .next/cache"]
+  B --> D["4. deploy-foundation<br />─────────────<br />Terraform targeted apply<br />(ECR, VPC, Lambda, API GW,<br />ALB, ECS cluster)<br />Output API URL + ECR URL"]
   C --> D
-  D --> E["5. build-push-image\n─────────────\nDocker build with API URL\nPush SHA + latest tags\nto ECR"]
-  E --> F["6. deploy-frontend-infra\n─────────────\nFull Terraform apply\n(ECS task def + service\nwith real SHA image tag)\nWait for ECS stable\nInvalidate CloudFront (prod)"]
-  F --> G["7. summary\n─────────────\nHealth check backend /health\nHealth check frontend ALB\nWrite GitHub Step Summary"]
+  D --> E["5. build-push-image<br />─────────────<br />Docker build with API URL<br />Push SHA + latest tags<br />to ECR"]
+  E --> F["6. deploy-frontend-infra<br />─────────────<br />Full Terraform apply<br />(ECS task def + service<br />with real SHA image tag)<br />Wait for ECS stable<br />Invalidate CloudFront (prod)"]
+  F --> G["7. summary<br />─────────────<br />Health check backend /health<br />Health check frontend ALB<br />Write GitHub Step Summary"]
 ```
 
 #### Job Detail
