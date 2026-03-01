@@ -288,20 +288,13 @@ resource "aws_api_gateway_deployment" "main" {
   }
 
   triggers = {
+    # Hash route keys and variable inputs (stable at plan time) to avoid
+    # plan/apply drift from computed attributes on newly-created resources
     redeployment = sha1(jsonencode([
-      aws_api_gateway_rest_api.main.body,
-      aws_api_gateway_resource.base_path,
-      aws_api_gateway_method.base_path,
-      aws_api_gateway_integration.base_path,
-      aws_api_gateway_resource.proxy,
-      aws_api_gateway_method.proxy,
-      aws_api_gateway_integration.proxy,
-      aws_api_gateway_method.base_path_options,
-      aws_api_gateway_integration.base_path_options,
-      aws_api_gateway_method.proxy_options,
-      aws_api_gateway_integration.proxy_options,
-      aws_api_gateway_gateway_response.default_4xx,
-      aws_api_gateway_gateway_response.default_5xx,
+      var.routes[*].path,
+      var.routes[*].lambda_invoke_arn,
+      var.routes[*].authorization,
+      var.cors_allow_origins,
     ]))
   }
 }
