@@ -2,9 +2,11 @@
 
 # Car Parts E-Commerce Platform
 
-### Enterprise-Grade Cloud-Native Monorepo — Fully Hosted on AWS
+### Cloud-Native Monorepo — Fully Hosted on AWS
 
 _Automotive parts e-commerce platform built with AWS Lambda, ECS Fargate, CloudFront, Next.js 15, and Terraform IaC_
+
+> **Learning POC** — This project is a proof-of-concept built for learning and experimentation with cloud-native architecture patterns (serverless, containers, IaC). It is not intended for production use. Infrastructure choices (e.g. NAT Gateway disabled, M0 MongoDB tier, mutable ECR tags) reflect cost-conscious exploration over production hardening.
 
 ---
 
@@ -30,7 +32,7 @@ _Automotive parts e-commerce platform built with AWS Lambda, ECS Fargate, CloudF
 
 ## Overview
 
-The **Car Parts E-Commerce Platform** is a production-ready, cloud-native e-commerce solution for automotive parts retail. Built as a monorepo, the entire stack — frontend, backend, and infrastructure — runs on AWS and is managed entirely through Terraform and GitHub Actions.
+The **Car Parts E-Commerce Platform** is a cloud-native e-commerce proof-of-concept for automotive parts retail, built as a learning exercise in modern AWS architecture. The entire stack — frontend, backend, and infrastructure — runs on AWS and is managed through Terraform and GitHub Actions. It demonstrates serverless (Lambda), container (ECS Fargate), CDN (CloudFront), and IaC patterns in a single monorepo.
 
 **Key milestone:** Frontend fully migrated from Vercel to **AWS ECS Fargate + CloudFront** (see [ADR-002](apps/frontend/ADR-002-AWS-FRONTEND-HOSTING.md)). All infrastructure is now unified on a single cloud provider under a single IaC codebase.
 
@@ -324,17 +326,20 @@ Path filters ensure the pipeline only triggers when relevant files change (`apps
 ### Pipeline Jobs
 
 ```
-build-shared → ci-backend → ci-frontend → deploy-infra → deploy-frontend → summary
+build-shared → [ci-backend, ci-frontend] → deploy-foundation → build-push-image → deploy-frontend-infra → summary
 ```
 
 ```mermaid
 graph TB
-  A["1. build-shared\n─────────────\nnpm ci\nBuild shared types\nResolve environment\nUpload types artifact"] -->
+  A["1. build-shared\n─────────────\nnpm ci\nBuild shared types\nResolve environment\nUpload types artifact"] --> B
+  A --> C
   B["2. ci-backend\n─────────────\nLint, test, type-check\nBuild Lambda functions\nBuild Lambda layer\nUpload dist artifacts"]
-  B --> C["3. ci-frontend\n─────────────\nLint, type-check, test\nBuild Next.js\nCache .next/cache"]
-  C --> D["4. deploy-infra\n─────────────\nTerraform init/validate/plan\nCleanup Secrets Manager\nTerraform apply\nOutput API Gateway URL"]
-  D --> E["5. deploy-frontend\n─────────────\nDocker build + ECR push\nPin new task definition to git SHA\nUpdate ECS service\nWait for stabilisation\nInvalidate CloudFront (prod)"]
-  E --> F["6. summary\n─────────────\nHealth check backend /health\nHealth check frontend ALB\nWrite GitHub Step Summary"]
+  C["3. ci-frontend\n─────────────\nLint, type-check, test\nBuild Next.js\nCache .next/cache"]
+  B --> D["4. deploy-foundation\n─────────────\nTerraform targeted apply\n(ECR, VPC, Lambda, API GW,\nALB, ECS cluster)\nOutput API URL + ECR URL"]
+  C --> D
+  D --> E["5. build-push-image\n─────────────\nDocker build with API URL\nPush SHA + latest tags\nto ECR"]
+  E --> F["6. deploy-frontend-infra\n─────────────\nFull Terraform apply\n(ECS task def + service\nwith real SHA image tag)\nWait for ECS stable\nInvalidate CloudFront (prod)"]
+  F --> G["7. summary\n─────────────\nHealth check backend /health\nHealth check frontend ALB\nWrite GitHub Step Summary"]
 ```
 
 #### Job Detail
@@ -362,26 +367,30 @@ graph TB
 - Runs `next build` (validates the production build)
 - Caches `.next/cache` keyed on source file hashes
 
-**4 — deploy-infra**
+**4 — deploy-foundation**
 
 - Authenticates to AWS
 - Caches Terraform plugins (`~/.terraform.d/plugin-cache`)
-- Runs `terraform init → validate → plan → apply` with environment tfvars
-- Passes all secrets from GitHub Secrets as `TF_VAR_*`
-- Runs `cleanup-secrets.sh` before apply (resolves pending-deletion secret conflicts)
-- Outputs `api_gateway_url` for use in step 5
+- Runs `terraform init → validate → targeted apply` with environment tfvars
+- Deploys foundation infrastructure: ECR, VPC, IAM, Lambda, API Gateway, ALB, ECS cluster
+- Intentionally **excludes** the ECS service — it needs a real Docker image first
+- Outputs `api_gateway_url` and `ecr_repository_url` for downstream jobs
 
-**5 — deploy-frontend**
+**5 — build-push-image**
 
-- Logs into ECR via `amazon-ecr-login`
+- Logs into ECR via `amazon-ecr-login` (ECR now exists from step 4)
 - Builds the Docker image with `NEXT_PUBLIC_API_URL` injected from Terraform output
 - Pushes two tags: `:${{ github.sha }}` (immutable) and `:latest`
-- Fetches the current ECS task definition, updates only the container image to the SHA-pinned tag (avoids `:latest` race condition)
-- Registers the new task definition revision
-- Updates ECS service with `--force-new-deployment` and waits for `services-stable`
+
+**6 — deploy-frontend-infra**
+
+- Runs full `terraform apply` (no `-target`) with `frontend_image_tag` set to the git SHA
+- Foundation resources are no-op (already applied); ECS service + task definition are created/updated
+- The ECS task definition references the SHA-tagged image that already exists in ECR
+- Waits for ECS service to stabilize (`services-stable`)
 - Invalidates CloudFront cache on production deployments only
 
-**6 — summary**
+**7 — summary**
 
 - Polls `/health` on the API Gateway URL (3 retries, 5s apart)
 - Polls the ALB DNS name (3 retries)
@@ -827,6 +836,6 @@ Cloud Application Developer · AI-Cloud Architect · Founder, App Artery
 
 Built entirely on AWS · Managed with Terraform · Deployed with GitHub Actions
 
-**Version 3.0.0 — AWS ECS Fargate + CloudFront (migrated from Vercel)**
+**Version 3.0.0 — AWS ECS Fargate + CloudFront (migrated from Vercel)** · Learning POC
 
 </div>
