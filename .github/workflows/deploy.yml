@@ -322,7 +322,6 @@ jobs:
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
-          TF_VAR_frontend_image_tag: ${{ github.sha }}
         run: |
           terraform apply -auto-approve -parallelism=10 \
             -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars" \
@@ -350,19 +349,16 @@ jobs:
           echo "ecr_repo_url=${ECR_REPO_URL}" >> $GITHUB_OUTPUT
 
   # ── 5. Build & Push Docker Image ──
-  # Now ECR exists (created in step 4). Build the image and push it so
-  # the ECS task definition in step 6 can reference a real, pullable image.
+  # Now ECR exists (created in step 4). Build the image and push it
+  # with the :latest tag. The ECS task definition always references :latest,
+  # and we use --force-new-deployment in step 6 to pull the fresh image.
   #
-  # Uses plain `docker build` + `docker push` instead of BuildX.
-  # BuildX's docker-container driver runs in an isolated container that
-  # does NOT inherit the ECR login credentials from the host — causing
-  # silent push failures. Plain Docker uses the host daemon directly.
+  # Uses plain `docker build` + `docker push` (not BuildX) to avoid
+  # credential isolation issues with BuildX's docker-container driver.
   build-push-image:
     name: "5. Build & Push Image"
     runs-on: ubuntu-latest
     needs: [build-shared, deploy-foundation]
-    outputs:
-      image_uri: ${{ steps.meta.outputs.image_uri }}
 
     steps:
       - uses: actions/checkout@v4
@@ -389,7 +385,6 @@ jobs:
           docker build \
             --build-arg NEXT_PUBLIC_API_URL=${{ needs.deploy-foundation.outputs.api_url }} \
             -f ./apps/frontend/Dockerfile \
-            -t ${IMAGE_REPO}:${{ github.sha }} \
             -t ${IMAGE_REPO}:latest \
             .
 
@@ -397,7 +392,6 @@ jobs:
         env:
           IMAGE_REPO: ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}
         run: |
-          docker push ${IMAGE_REPO}:${{ github.sha }}
           docker push ${IMAGE_REPO}:latest
 
       - name: Verify image exists in ECR
@@ -406,26 +400,22 @@ jobs:
         run: |
           MANIFEST=$(aws ecr batch-get-image \
             --repository-name ${REPO_NAME} \
-            --image-ids imageTag=${{ github.sha }} \
+            --image-ids imageTag=latest \
             --query 'images[0].imageManifest' \
             --output text \
             --no-cli-pager)
 
           if [ "$MANIFEST" = "None" ] || [ -z "$MANIFEST" ]; then
-            echo "::error::Image ${REPO_NAME}:${{ github.sha }} NOT found in ECR after push!"
+            echo "::error::Image ${REPO_NAME}:latest NOT found in ECR after push!"
             exit 1
           fi
-          echo "Image verified in ECR: ${REPO_NAME}:${{ github.sha }}"
+          echo "Image verified in ECR: ${REPO_NAME}:latest"
 
-      - name: Set image URI output
-        id: meta
-        run: |
-          echo "image_uri=${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:${{ github.sha }}" >> $GITHUB_OUTPUT
-
-  # ── 6. Deploy Frontend Infra (Terraform — ECS service with real image) ──
-  # Now that the Docker image exists in ECR, run the full Terraform apply.
-  # The ECS task definition will reference the SHA-tagged image that was
-  # just pushed, so the service starts cleanly — even on a fresh deploy.
+  # ── 6. Deploy Frontend (ECS service with :latest image) ──
+  # The :latest image now exists in ECR (pushed in step 5).
+  # Phase 2 Terraform apply creates/updates the ECS service + task definition
+  # (which references :latest). Then --force-new-deployment tells ECS to pull
+  # the fresh :latest image even though the tag name hasn't changed.
   deploy-frontend-infra:
     name: "6. Deploy Frontend → ${{ needs.build-shared.outputs.environment }}"
     runs-on: ubuntu-latest
@@ -473,11 +463,10 @@ jobs:
         working-directory: ./infrastructure/deployment
         run: terraform init -upgrade=false -reconfigure -backend-config="key=car-parts-${{ needs.build-shared.outputs.environment }}.tfstate"
 
-      # Phase 2: Full apply with the real image tag.
-      # Foundation resources are already up-to-date (no-op for those modules).
-      # This apply creates/updates the ECS task definition + service with the
-      # SHA-pinned image that was pushed in step 5.
-      - name: Terraform Apply (full — ECS service with real image)
+      # Phase 2: Full apply (no -target). Creates the ECS service + task def
+      # on first deploy; no-op on subsequent deploys (task def uses :latest,
+      # which doesn't change in Terraform's eyes).
+      - name: Terraform Apply (full — includes ECS service)
         working-directory: ./infrastructure/deployment
         env:
           TF_VAR_environment: ${{ needs.build-shared.outputs.environment }}
@@ -487,15 +476,24 @@ jobs:
           TF_VAR_mongodb_atlas_public_key: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
           TF_VAR_mongodb_atlas_private_key: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
-          TF_VAR_frontend_image_tag: ${{ github.sha }}
         run: terraform apply -auto-approve -parallelism=10 -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars"
 
-      - name: Wait for ECS service to stabilize
+      # Force ECS to pull the fresh :latest image. Without this, ECS would
+      # keep running the cached :latest from the previous deploy since the
+      # task definition didn't change (still says :latest).
+      - name: Force new ECS deployment
         timeout-minutes: 10
         run: |
           ENV="${{ needs.build-shared.outputs.environment }}"
           CLUSTER="carparts-frontend-${ENV}"
           SERVICE="carparts-frontend-${ENV}"
+
+          echo "Forcing new deployment to pull fresh :latest image..."
+          aws ecs update-service \
+            --cluster ${CLUSTER} \
+            --service ${SERVICE} \
+            --force-new-deployment \
+            --no-cli-pager
 
           echo "Waiting for ECS service to stabilize (timeout: 10 min)..."
           aws ecs wait services-stable --cluster ${CLUSTER} --services ${SERVICE}
