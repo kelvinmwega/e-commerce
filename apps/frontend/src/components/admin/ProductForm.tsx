@@ -36,7 +36,9 @@ import {
   SelectValue
 } from '@/components/ui/select';
 
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB — matches backend sharp limit
+// 3 MB keeps the base64-encoded payload (~4 MB) well under Lambda's 6 MB
+// synchronous invocation limit when wrapped in the JSON request body.
+const MAX_IMAGE_SIZE = 3 * 1024 * 1024;
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -115,7 +117,7 @@ export function ProductForm({
 
     if (file.size > MAX_IMAGE_SIZE) {
       setImageError(
-        `Image must be under 5MB (selected: ${(file.size / 1024 / 1024).toFixed(1)}MB)`
+        `Image must be under 3MB (selected: ${(file.size / 1024 / 1024).toFixed(1)}MB)`
       );
       return;
     }
@@ -341,7 +343,7 @@ export function ProductForm({
                     Click to upload an image
                   </p>
                   <p className="text-xs text-muted-foreground/70">
-                    JPEG, PNG, WebP up to 5MB
+                    JPEG, PNG, WebP up to 3MB
                   </p>
                 </div>
               )}

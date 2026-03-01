@@ -35,7 +35,7 @@ locals {
     }
     products = {
       name        = "products"
-      memory_size = 128
+      memory_size = 512
       timeout     = 30
       handler     = "index.handler"
     }

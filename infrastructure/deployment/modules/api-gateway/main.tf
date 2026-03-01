@@ -259,6 +259,18 @@ resource "aws_api_gateway_gateway_response" "default_5xx" {
   }
 }
 
+# CORS headers on 413 when request body exceeds Lambda's 6 MB sync payload limit
+resource "aws_api_gateway_gateway_response" "request_too_large" {
+  rest_api_id   = aws_api_gateway_rest_api.main.id
+  response_type = "REQUEST_TOO_LARGE"
+
+  response_parameters = {
+    "gatewayresponse.header.Access-Control-Allow-Origin"  = var.cors_allow_origins
+    "gatewayresponse.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
+    "gatewayresponse.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,DELETE,OPTIONS'"
+  }
+}
+
 # Lambda Permissions
 resource "aws_lambda_permission" "api_gateway" {
   for_each = { for route in var.routes : route.path => route }
@@ -278,7 +290,8 @@ resource "aws_api_gateway_deployment" "main" {
     aws_api_gateway_integration.base_path_options,
     aws_api_gateway_integration.proxy_options,
     aws_api_gateway_gateway_response.default_4xx,
-    aws_api_gateway_gateway_response.default_5xx
+    aws_api_gateway_gateway_response.default_5xx,
+    aws_api_gateway_gateway_response.request_too_large
   ]
 
   rest_api_id = aws_api_gateway_rest_api.main.id
@@ -288,13 +301,15 @@ resource "aws_api_gateway_deployment" "main" {
   }
 
   triggers = {
-    # Hash route keys and variable inputs (stable at plan time) to avoid
-    # plan/apply drift from computed attributes on newly-created resources
+    # Hash route keys, variable inputs, and gateway response config so any
+    # change to CORS origins or gateway responses forces a redeploy of the stage.
     redeployment = sha1(jsonencode([
       var.routes[*].path,
       var.routes[*].lambda_invoke_arn,
       var.routes[*].authorization,
       var.cors_allow_origins,
+      # Include gateway response types so changes to them trigger redeployment
+      "DEFAULT_4XX", "DEFAULT_5XX", "REQUEST_TOO_LARGE",
     ]))
   }
 }
