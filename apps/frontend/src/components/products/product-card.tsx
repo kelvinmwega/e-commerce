@@ -1,5 +1,5 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import ProductImage from './product-image';
 import {
   Card,
   CardContent,
@@ -18,20 +18,12 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const imageUrl = product.imageUrl || '/placeholder-product.jpg';
-
   const inStock = product.quantity > 0;
 
   return (
     <Card className="group overflow-hidden transition-shadow hover:shadow-lg">
       <div className="relative aspect-square overflow-hidden bg-muted">
-        <Image
-          src={imageUrl}
-          alt={product.name}
-          fill
-          className="object-cover transition-transform group-hover:scale-105"
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-        />
+        <ProductImage src={product.imageUrl} alt={product.name} />
         {!inStock && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60">
             <Badge variant="destructive" className="text-lg">

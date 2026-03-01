@@ -22,10 +22,15 @@ const nextConfig: NextConfig = {
         hostname: '*.execute-api.*.amazonaws.com',
         pathname: '/**'
       },
-      // AWS CloudFront / S3
+      // AWS S3 (direct bucket URLs)
       {
         protocol: 'https',
         hostname: '*.amazonaws.com'
+      },
+      // AWS CloudFront CDN — *.cloudfront.net is a separate TLD, not *.amazonaws.com
+      {
+        protocol: 'https',
+        hostname: '*.cloudfront.net'
       }
     ]
   }

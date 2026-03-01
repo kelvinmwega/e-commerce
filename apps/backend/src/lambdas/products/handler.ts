@@ -28,6 +28,18 @@ import { verifyToken, extractTokenFromHeader } from '@layer/jwt';
 import { processAndUploadImage, deleteFromS3 } from '@layer/s3-utils';
 import { jsonParseErrorHandler } from '@layer/middleware';
 
+// Rewrite a stored direct-S3 URL to a CloudFront URL when CLOUDFRONT_DOMAIN is set.
+// Products uploaded before CloudFront was configured have s3.amazonaws.com URLs stored
+// in MongoDB. This corrects them on read without requiring a data migration.
+const CLOUDFRONT_DOMAIN = process.env.CLOUDFRONT_DOMAIN;
+const S3_URL_PATTERN = /^https?:\/\/[^/]+\.amazonaws\.com\/(.+)$/;
+
+function toCloudFrontUrl(url: string | undefined): string {
+  if (!url || !CLOUDFRONT_DOMAIN) return url || '';
+  const match = url.match(S3_URL_PATTERN);
+  return match ? `https://${CLOUDFRONT_DOMAIN}/${match[1]}` : url;
+}
+
 // Validation Schemas
 const CreateProductSchema = z.object({
   name: z.string().min(1),
@@ -68,12 +80,17 @@ const baseHandler = async (
       const limit = parseInt(queryParams.limit || '10', 10);
       const skip = parseInt(queryParams.skip || '0', 10);
 
-      const products = await productsCollection
+      const rawProducts = await productsCollection
         .find()
         .sort({ [sortBy]: order })
         .skip(skip)
         .limit(limit)
         .toArray();
+
+      const products = rawProducts.map(p => ({
+        ...p,
+        imageUrl: toCloudFrontUrl(p.imageUrl as string)
+      }));
 
       const total = await productsCollection.countDocuments();
 
@@ -97,7 +114,10 @@ const baseHandler = async (
         return notFound('Product not found');
       }
 
-      return ok(product);
+      return ok({
+        ...product,
+        imageUrl: toCloudFrontUrl(product.imageUrl as string)
+      });
     }
 
     // Verify authentication for write operations
