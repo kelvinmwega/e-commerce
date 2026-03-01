@@ -14,6 +14,7 @@ export interface Product {
   quantity: number;
   sold?: number;
   photo?: string;
+  imageUrl?: string;
   shipping?: boolean;
   createdAt: string;
   updatedAt: string;

@@ -12,6 +12,7 @@ const s3Client = new S3Client({
 });
 
 const BUCKET_NAME = process.env.S3_BUCKET_NAME || 'car-parts-bucket';
+const CLOUDFRONT_DOMAIN = process.env.CLOUDFRONT_DOMAIN || '';
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export interface UploadResult {
@@ -36,7 +37,10 @@ export async function uploadToS3(
 
     await s3Client.send(command);
 
-    const url = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`;
+    // Prefer CloudFront URL (public via OAC), fall back to direct S3 URL
+    const url = CLOUDFRONT_DOMAIN
+      ? `https://${CLOUDFRONT_DOMAIN}/${key}`
+      : `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`;
 
     logger.info({ key, url }, 'File uploaded to S3');
 
@@ -92,8 +96,9 @@ export async function getFromS3(key: string): Promise<Buffer> {
     const chunks: Uint8Array[] = [];
 
     if (response.Body) {
-      for await (const chunk of response.Body as any) {
-        chunks.push(chunk);
+      const stream = response.Body as NodeJS.ReadableStream;
+      for await (const chunk of stream) {
+        chunks.push(chunk as Uint8Array);
       }
     }
 

@@ -12,16 +12,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Product } from '@/types/product';
 import { formatCurrency } from '@/lib/utils';
-import { getProductImageUrl } from '@/lib/api';
 
 interface ProductCardProps {
   product: Product;
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const imageUrl = product.photo
-    ? getProductImageUrl(product._id)
-    : '/placeholder-product.jpg';
+  const imageUrl = product.imageUrl || '/placeholder-product.jpg';
 
   const inStock = product.quantity > 0;
 

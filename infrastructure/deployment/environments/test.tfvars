@@ -31,7 +31,7 @@ cors_allow_origins       = ["*"] # Allow all for testing
 # Storage
 s3_versioning_enabled        = false # Cost savings for test
 s3_lifecycle_noncurrent_days = 7
-enable_cloudfront            = false # Cost savings for test
+enable_cloudfront            = true # Required for product image delivery (S3 is private)
 cloudfront_price_class       = "PriceClass_100"
 
 # Security

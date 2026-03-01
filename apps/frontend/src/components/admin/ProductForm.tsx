@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,7 +9,7 @@ import { productSchema, ProductInput } from '@/lib/validations';
 import { createProductJSON, updateProduct } from '@/lib/api';
 import { Product, Category } from '@/types/product';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -36,6 +36,17 @@ import {
   SelectValue
 } from '@/components/ui/select';
 
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB — matches backend sharp limit
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 interface ProductFormProps {
   categories: Category[];
   product?: Product;
@@ -52,6 +63,12 @@ export function ProductForm({
   onSuccess
 }: ProductFormProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(
+    product?.imageUrl || null
+  );
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { data: session } = useSession();
   const { toast } = useToast();
   const router = useRouter();
@@ -80,6 +97,49 @@ export function ProductForm({
       quantity: product.quantity,
       shipping: product.shipping || false
     });
+    setImagePreview(product.imageUrl || null);
+    setImageFile(null);
+    setImageError(null);
+  }
+
+  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    setImageError(null);
+
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setImageError('Please select an image file (JPEG, PNG, WebP, etc.)');
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setImageError(
+        `Image must be under 5MB (selected: ${(file.size / 1024 / 1024).toFixed(1)}MB)`
+      );
+      return;
+    }
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setImagePreview(null);
+    setImageError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }
+
+  function resetImageState() {
+    setImageFile(null);
+    setImagePreview(null);
+    setImageError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   }
 
   async function onSubmit(values: ProductInput) {
@@ -95,14 +155,22 @@ export function ProductForm({
     setIsLoading(true);
 
     try {
+      // Convert selected file to base64 data URI for the backend
+      let imageBase64: string | undefined;
+      if (imageFile) {
+        imageBase64 = await fileToBase64(imageFile);
+      }
+
+      const payload = { ...values, imageBase64 };
+
       if (isEditMode && product) {
-        await updateProduct(product._id, values, session.accessToken);
+        await updateProduct(product._id, payload, session.accessToken);
         toast({
           title: 'Success',
           description: 'Product updated successfully'
         });
       } else {
-        await createProductJSON(values, session.accessToken);
+        await createProductJSON(payload, session.accessToken);
         toast({
           title: 'Success',
           description: 'Product created successfully'
@@ -111,6 +179,7 @@ export function ProductForm({
 
       onOpenChange(false);
       form.reset();
+      resetImageState();
       onSuccess();
       router.refresh();
     } catch (error) {
@@ -126,7 +195,13 @@ export function ProductForm({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={isOpen => {
+        if (!isOpen) resetImageState();
+        onOpenChange(isOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>
@@ -230,6 +305,61 @@ export function ProductForm({
                 </FormItem>
               )}
             />
+
+            {/* Image Upload */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium leading-none">
+                Product Image
+              </label>
+
+              {imagePreview ? (
+                <div className="relative w-full rounded-md border p-2">
+                  <div className="relative mx-auto h-40 w-40 overflow-hidden rounded-md">
+                    <img
+                      src={imagePreview}
+                      alt="Product preview"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon"
+                    className="absolute right-2 top-2 h-6 w-6"
+                    onClick={clearImage}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div
+                  className="flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-6 transition-colors hover:border-primary/50 hover:bg-muted/50"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="mb-2 h-8 w-8 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">
+                    Click to upload an image
+                  </p>
+                  <p className="text-xs text-muted-foreground/70">
+                    JPEG, PNG, WebP up to 5MB
+                  </p>
+                </div>
+              )}
+
+              <Input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageChange}
+              />
+
+              {imageError && (
+                <p className="text-sm font-medium text-destructive">
+                  {imageError}
+                </p>
+              )}
+            </div>
 
             <DialogFooter>
               <Button
