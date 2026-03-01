@@ -17,6 +17,10 @@ resource "aws_ecr_repository" "frontend" {
   }
 
   tags = var.tags
+
+  lifecycle {
+    ignore_changes = [encryption_configuration]
+  }
 }
 
 resource "aws_ecr_lifecycle_policy" "frontend" {

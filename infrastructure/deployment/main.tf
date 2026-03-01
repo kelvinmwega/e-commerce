@@ -422,7 +422,7 @@ module "ecr" {
 
   project_name = local.project_name
   environment  = var.environment
-  kms_key_arn  = module.security.kms_s3_key_id
+  kms_key_arn  = module.security.kms_s3_key_arn
 
   tags = local.common_tags
 }
