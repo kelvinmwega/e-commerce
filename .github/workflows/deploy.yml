@@ -352,6 +352,11 @@ jobs:
   # ── 5. Build & Push Docker Image ──
   # Now ECR exists (created in step 4). Build the image and push it so
   # the ECS task definition in step 6 can reference a real, pullable image.
+  #
+  # Uses plain `docker build` + `docker push` instead of BuildX.
+  # BuildX's docker-container driver runs in an isolated container that
+  # does NOT inherit the ECR login credentials from the host — causing
+  # silent push failures. Plain Docker uses the host daemon directly.
   build-push-image:
     name: "5. Build & Push Image"
     runs-on: ubuntu-latest
@@ -377,26 +382,45 @@ jobs:
           name: shared-types-${{ github.sha }}
           path: packages/shared-types/dist/
 
-      - uses: docker/setup-buildx-action@v3
+      - name: Build Docker image
+        env:
+          IMAGE_REPO: ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL=${{ needs.deploy-foundation.outputs.api_url }} \
+            -f ./apps/frontend/Dockerfile \
+            -t ${IMAGE_REPO}:${{ github.sha }} \
+            -t ${IMAGE_REPO}:latest \
+            .
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ./apps/frontend/Dockerfile
-          push: true
-          tags: |
-            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:${{ github.sha }}
-            ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          build-args: |
-            NEXT_PUBLIC_API_URL=${{ needs.deploy-foundation.outputs.api_url }}
+      - name: Push Docker image
+        env:
+          IMAGE_REPO: ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}
+        run: |
+          docker push ${IMAGE_REPO}:${{ github.sha }}
+          docker push ${IMAGE_REPO}:latest
+
+      - name: Verify image exists in ECR
+        env:
+          REPO_NAME: carparts-frontend-${{ needs.build-shared.outputs.environment }}
+        run: |
+          MANIFEST=$(aws ecr batch-get-image \
+            --repository-name ${REPO_NAME} \
+            --image-ids imageTag=${{ github.sha }} \
+            --query 'images[0].imageManifest' \
+            --output text \
+            --no-cli-pager)
+
+          if [ "$MANIFEST" = "None" ] || [ -z "$MANIFEST" ]; then
+            echo "::error::Image ${REPO_NAME}:${{ github.sha }} NOT found in ECR after push!"
+            exit 1
+          fi
+          echo "Image verified in ECR: ${REPO_NAME}:${{ github.sha }}"
 
       - name: Set image URI output
         id: meta
         run: |
-          echo "image_uri=${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.deploy-foundation.outputs.environment }}:${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "image_uri=${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}:${{ github.sha }}" >> $GITHUB_OUTPUT
 
   # ── 6. Deploy Frontend Infra (Terraform — ECS service with real image) ──
   # Now that the Docker image exists in ECR, run the full Terraform apply.
