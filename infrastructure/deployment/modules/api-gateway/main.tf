@@ -135,13 +135,16 @@ resource "aws_api_gateway_method" "base_path_options" {
 resource "aws_api_gateway_integration" "base_path_options" {
   for_each = { for route in var.routes : route.path => route }
 
-  rest_api_id = aws_api_gateway_rest_api.main.id
-  resource_id = aws_api_gateway_resource.base_path[each.key].id
-  http_method = aws_api_gateway_method.base_path_options[each.key].http_method
-  type        = "MOCK"
+  rest_api_id          = aws_api_gateway_rest_api.main.id
+  resource_id          = aws_api_gateway_resource.base_path[each.key].id
+  http_method          = aws_api_gateway_method.base_path_options[each.key].http_method
+  type                 = "MOCK"
+  passthrough_behavior = "WHEN_NO_MATCH"
 
   request_templates = {
-    "application/json" = "{\"statusCode\": 200}"
+    "application/json"                  = "{\"statusCode\": 200}"
+    "application/x-www-form-urlencoded" = "{\"statusCode\": 200}"
+    "text/plain"                        = "{\"statusCode\": 200}"
   }
 }
 
@@ -192,13 +195,16 @@ resource "aws_api_gateway_method" "proxy_options" {
 resource "aws_api_gateway_integration" "proxy_options" {
   for_each = { for route in var.routes : route.path => route }
 
-  rest_api_id = aws_api_gateway_rest_api.main.id
-  resource_id = aws_api_gateway_resource.proxy[each.key].id
-  http_method = aws_api_gateway_method.proxy_options[each.key].http_method
-  type        = "MOCK"
+  rest_api_id          = aws_api_gateway_rest_api.main.id
+  resource_id          = aws_api_gateway_resource.proxy[each.key].id
+  http_method          = aws_api_gateway_method.proxy_options[each.key].http_method
+  type                 = "MOCK"
+  passthrough_behavior = "WHEN_NO_MATCH"
 
   request_templates = {
-    "application/json" = "{\"statusCode\": 200}"
+    "application/json"                  = "{\"statusCode\": 200}"
+    "application/x-www-form-urlencoded" = "{\"statusCode\": 200}"
+    "text/plain"                        = "{\"statusCode\": 200}"
   }
 }
 
