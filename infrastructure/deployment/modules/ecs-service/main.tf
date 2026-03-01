@@ -189,11 +189,10 @@ resource "aws_ecs_service" "frontend" {
     container_port   = 3000
   }
 
-  # desired_count: ignored so auto-scaling changes aren't reverted by Terraform.
-  # task_definition: NOT ignored — Terraform must be able to update the service
-  #   to new task def revisions (e.g. env var changes, image tag transitions).
-  #   With :latest tag, subsequent deploys produce no task def diff anyway,
-  #   so this is effectively a no-op after the first deploy.
+  # ignore desired_count so auto-scaling changes aren't reverted by Terraform.
+  # task_definition is NOT ignored — Terraform owns the image tag lifecycle
+  # via TF_VAR_frontend_image_tag, so it must be allowed to update the service
+  # to the new task definition revision on each deploy.
   lifecycle {
     ignore_changes = [desired_count]
   }
