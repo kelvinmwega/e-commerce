@@ -7,6 +7,25 @@ export interface ApiResponse<T = any> {
   message?: string;
 }
 
+const DEFAULT_HEADERS: Record<string, string> = {
+  'Content-Type': 'application/json',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'X-XSS-Protection': '1; mode=block',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS'
+};
+
+export function corsPreflightResponse(): APIGatewayProxyResult {
+  return {
+    statusCode: 200,
+    headers: DEFAULT_HEADERS,
+    body: ''
+  };
+}
+
 export function ok<T>(data: T, message?: string): APIGatewayProxyResult {
   const response: ApiResponse<T> = {
     success: true,
@@ -16,12 +35,7 @@ export function ok<T>(data: T, message?: string): APIGatewayProxyResult {
 
   return {
     statusCode: 200,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -35,12 +49,7 @@ export function created<T>(data: T, message?: string): APIGatewayProxyResult {
 
   return {
     statusCode: 201,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -48,11 +57,7 @@ export function created<T>(data: T, message?: string): APIGatewayProxyResult {
 export function noContent(): APIGatewayProxyResult {
   return {
     statusCode: 204,
-    headers: {
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: ''
   };
 }
@@ -65,12 +70,7 @@ export function badRequest(error: string): APIGatewayProxyResult {
 
   return {
     statusCode: 400,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -85,12 +85,7 @@ export function unauthorized(
 
   return {
     statusCode: 401,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -103,12 +98,7 @@ export function forbidden(error: string = 'Forbidden'): APIGatewayProxyResult {
 
   return {
     statusCode: 403,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -123,12 +113,7 @@ export function notFound(
 
   return {
     statusCode: 404,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -141,12 +126,7 @@ export function conflict(error: string): APIGatewayProxyResult {
 
   return {
     statusCode: 409,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }
@@ -161,12 +141,7 @@ export function serverError(
 
   return {
     statusCode: 500,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block'
-    },
+    headers: DEFAULT_HEADERS,
     body: JSON.stringify(response)
   };
 }

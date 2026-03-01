@@ -122,6 +122,143 @@ resource "aws_api_gateway_integration" "proxy" {
   uri                     = each.value.lambda_invoke_arn
 }
 
+# ─── CORS: OPTIONS method on base path (e.g., /categories) ───
+resource "aws_api_gateway_method" "base_path_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id   = aws_api_gateway_rest_api.main.id
+  resource_id   = aws_api_gateway_resource.base_path[each.key].id
+  http_method   = "OPTIONS"
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "base_path_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  resource_id = aws_api_gateway_resource.base_path[each.key].id
+  http_method = aws_api_gateway_method.base_path_options[each.key].http_method
+  type        = "MOCK"
+
+  request_templates = {
+    "application/json" = "{\"statusCode\": 200}"
+  }
+}
+
+resource "aws_api_gateway_method_response" "base_path_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  resource_id = aws_api_gateway_resource.base_path[each.key].id
+  http_method = aws_api_gateway_method.base_path_options[each.key].http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+    "method.response.header.Access-Control-Allow-Origin"  = true
+  }
+
+  response_models = {
+    "application/json" = "Empty"
+  }
+}
+
+resource "aws_api_gateway_integration_response" "base_path_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  resource_id = aws_api_gateway_resource.base_path[each.key].id
+  http_method = aws_api_gateway_method.base_path_options[each.key].http_method
+  status_code = aws_api_gateway_method_response.base_path_options[each.key].status_code
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,DELETE,OPTIONS'"
+    "method.response.header.Access-Control-Allow-Origin"  = var.cors_allow_origins
+  }
+}
+
+# ─── CORS: OPTIONS method on proxy path (e.g., /categories/{proxy+}) ───
+resource "aws_api_gateway_method" "proxy_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id   = aws_api_gateway_rest_api.main.id
+  resource_id   = aws_api_gateway_resource.proxy[each.key].id
+  http_method   = "OPTIONS"
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "proxy_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  resource_id = aws_api_gateway_resource.proxy[each.key].id
+  http_method = aws_api_gateway_method.proxy_options[each.key].http_method
+  type        = "MOCK"
+
+  request_templates = {
+    "application/json" = "{\"statusCode\": 200}"
+  }
+}
+
+resource "aws_api_gateway_method_response" "proxy_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  resource_id = aws_api_gateway_resource.proxy[each.key].id
+  http_method = aws_api_gateway_method.proxy_options[each.key].http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+    "method.response.header.Access-Control-Allow-Origin"  = true
+  }
+
+  response_models = {
+    "application/json" = "Empty"
+  }
+}
+
+resource "aws_api_gateway_integration_response" "proxy_options" {
+  for_each = { for route in var.routes : route.path => route }
+
+  rest_api_id = aws_api_gateway_rest_api.main.id
+  resource_id = aws_api_gateway_resource.proxy[each.key].id
+  http_method = aws_api_gateway_method.proxy_options[each.key].http_method
+  status_code = aws_api_gateway_method_response.proxy_options[each.key].status_code
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,DELETE,OPTIONS'"
+    "method.response.header.Access-Control-Allow-Origin"  = var.cors_allow_origins
+  }
+}
+
+# ─── CORS: Gateway Responses (for API Gateway-generated errors) ───
+resource "aws_api_gateway_gateway_response" "default_4xx" {
+  rest_api_id   = aws_api_gateway_rest_api.main.id
+  response_type = "DEFAULT_4XX"
+
+  response_parameters = {
+    "gatewayresponse.header.Access-Control-Allow-Origin"  = var.cors_allow_origins
+    "gatewayresponse.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
+    "gatewayresponse.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,DELETE,OPTIONS'"
+  }
+}
+
+resource "aws_api_gateway_gateway_response" "default_5xx" {
+  rest_api_id   = aws_api_gateway_rest_api.main.id
+  response_type = "DEFAULT_5XX"
+
+  response_parameters = {
+    "gatewayresponse.header.Access-Control-Allow-Origin"  = var.cors_allow_origins
+    "gatewayresponse.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'"
+    "gatewayresponse.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,DELETE,OPTIONS'"
+  }
+}
+
 # Lambda Permissions
 resource "aws_lambda_permission" "api_gateway" {
   for_each = { for route in var.routes : route.path => route }
@@ -137,7 +274,11 @@ resource "aws_lambda_permission" "api_gateway" {
 resource "aws_api_gateway_deployment" "main" {
   depends_on = [
     aws_api_gateway_integration.base_path,
-    aws_api_gateway_integration.proxy
+    aws_api_gateway_integration.proxy,
+    aws_api_gateway_integration.base_path_options,
+    aws_api_gateway_integration.proxy_options,
+    aws_api_gateway_gateway_response.default_4xx,
+    aws_api_gateway_gateway_response.default_5xx
   ]
 
   rest_api_id = aws_api_gateway_rest_api.main.id
@@ -155,6 +296,12 @@ resource "aws_api_gateway_deployment" "main" {
       aws_api_gateway_resource.proxy,
       aws_api_gateway_method.proxy,
       aws_api_gateway_integration.proxy,
+      aws_api_gateway_method.base_path_options,
+      aws_api_gateway_integration.base_path_options,
+      aws_api_gateway_method.proxy_options,
+      aws_api_gateway_integration.proxy_options,
+      aws_api_gateway_gateway_response.default_4xx,
+      aws_api_gateway_gateway_response.default_5xx,
     ]))
   }
 }

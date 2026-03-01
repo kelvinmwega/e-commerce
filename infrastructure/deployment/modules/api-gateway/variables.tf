@@ -43,6 +43,12 @@ variable "log_retention_days" {
   default     = 7
 }
 
+variable "cors_allow_origins" {
+  description = "CORS allowed origins"
+  type        = string
+  default     = "'*'"
+}
+
 variable "tags" {
   description = "Additional tags"
   type        = map(string)
