@@ -308,7 +308,7 @@ export async function createProductJSON(
     success: boolean;
     data: Product;
     message: string;
-  }>('/product/create', {
+  }>('/product', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
