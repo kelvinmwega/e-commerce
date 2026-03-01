@@ -478,20 +478,30 @@ jobs:
           TF_VAR_mongodb_atlas_project_id: ${{ vars.MONGODB_ATLAS_PROJECT_ID }}
         run: terraform apply -auto-approve -parallelism=10 -var-file="environments/${{ needs.build-shared.outputs.environment }}.tfvars"
 
-      # Force ECS to pull the fresh :latest image. Without this, ECS would
-      # keep running the cached :latest from the previous deploy since the
-      # task definition didn't change (still says :latest).
+      # Force ECS to pull the fresh :latest image. Explicitly passes the
+      # latest task definition revision to ensure the service uses the
+      # Terraform-managed task def (not a stale one from a previous deploy).
       - name: Force new ECS deployment
         timeout-minutes: 10
         run: |
           ENV="${{ needs.build-shared.outputs.environment }}"
           CLUSTER="carparts-frontend-${ENV}"
           SERVICE="carparts-frontend-${ENV}"
+          TASK_FAMILY="carparts-frontend-${ENV}"
+
+          # Get the latest task definition ARN (the one Terraform just created/confirmed)
+          LATEST_TASK_DEF=$(aws ecs describe-task-definition \
+            --task-definition ${TASK_FAMILY} \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text \
+            --no-cli-pager)
+          echo "Latest task definition: ${LATEST_TASK_DEF}"
 
           echo "Forcing new deployment to pull fresh :latest image..."
           aws ecs update-service \
             --cluster ${CLUSTER} \
             --service ${SERVICE} \
+            --task-definition ${LATEST_TASK_DEF} \
             --force-new-deployment \
             --no-cli-pager
 

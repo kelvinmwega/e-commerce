@@ -190,11 +190,12 @@ resource "aws_ecs_service" "frontend" {
   }
 
   # desired_count: ignored so auto-scaling changes aren't reverted by Terraform.
-  # task_definition: ignored because the image tag is always :latest — Terraform
-  #   sees no diff, and CI uses `aws ecs update-service --force-new-deployment`
-  #   to trigger a rolling update that pulls the fresh :latest image.
+  # task_definition: NOT ignored — Terraform must be able to update the service
+  #   to new task def revisions (e.g. env var changes, image tag transitions).
+  #   With :latest tag, subsequent deploys produce no task def diff anyway,
+  #   so this is effectively a no-op after the first deploy.
   lifecycle {
-    ignore_changes = [desired_count, task_definition]
+    ignore_changes = [desired_count]
   }
 
   tags = var.tags
