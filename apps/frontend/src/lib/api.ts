@@ -206,14 +206,14 @@ export async function getProducts(
 }
 
 export async function getProduct(id: string): Promise<Product> {
-  return fetchAPI<Product>(`/product/${id}`);
+  return fetchAPI<Product>(`/products/${id}`);
 }
 
 export async function createProduct(
   data: FormData,
   token: string
 ): Promise<Product> {
-  const response = await fetch(`${API_URL}/product`, {
+  const response = await fetch(`${API_URL}/products`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
@@ -244,7 +244,7 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getCategory(id: string): Promise<Category> {
-  return fetchAPI<Category>(`/category/${id}`);
+  return fetchAPI<Category>(`/categories/${id}`);
 }
 
 export async function createCategory(
@@ -313,7 +313,7 @@ export async function createProductJSON(
     success: boolean;
     data: Product;
     message: string;
-  }>('/product', {
+  }>('/products', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
@@ -370,7 +370,7 @@ export async function getOrders(): Promise<never[]> {
 // ===== UTILITY FUNCTIONS =====
 
 export function getProductImageUrl(productId: string): string {
-  return `${API_URL}/product/photo/${productId}`;
+  return `${API_URL}/products/photo/${productId}`;
 }
 
 /**
