@@ -378,26 +378,60 @@ jobs:
           name: shared-types-${{ github.sha }}
           path: packages/shared-types/dist/
 
-      - name: Build Docker image
+      - name: Debug — verify ECR login and repo
+        env:
+          REPO_NAME: carparts-frontend-${{ needs.build-shared.outputs.environment }}
+        run: |
+          set -euo pipefail
+          echo "=== ECR Registry: ${{ steps.ecr.outputs.registry }}"
+          echo "=== ECR Repo: ${REPO_NAME}"
+          echo "=== API URL: ${{ needs.deploy-foundation.outputs.api_url }}"
+
+          # Verify the ECR repo exists and is accessible
+          aws ecr describe-repositories \
+            --repository-names ${REPO_NAME} \
+            --query 'repositories[0].repositoryUri' \
+            --output text \
+            --no-cli-pager
+
+          # Verify Docker is logged into ECR
+          echo "=== Docker config registries:"
+          cat ~/.docker/config.json | jq -r '.credHelpers // .auths | keys[]' 2>/dev/null || echo "no cred helpers"
+
+      - name: Build and push Docker image
         env:
           IMAGE_REPO: ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}
         run: |
+          set -euo pipefail
+
+          echo "=== Building image: ${IMAGE_REPO}:latest"
           docker build \
             --build-arg NEXT_PUBLIC_API_URL=${{ needs.deploy-foundation.outputs.api_url }} \
             -f ./apps/frontend/Dockerfile \
             -t ${IMAGE_REPO}:latest \
             .
 
-      - name: Push Docker image
-        env:
-          IMAGE_REPO: ${{ steps.ecr.outputs.registry }}/carparts-frontend-${{ needs.build-shared.outputs.environment }}
-        run: |
+          echo "=== Built images:"
+          docker images --filter "reference=${IMAGE_REPO}" --format "{{.Repository}}:{{.Tag}} {{.Size}}"
+
+          echo "=== Pushing ${IMAGE_REPO}:latest ..."
           docker push ${IMAGE_REPO}:latest
+
+          echo "=== Push complete"
 
       - name: Verify image exists in ECR
         env:
           REPO_NAME: carparts-frontend-${{ needs.build-shared.outputs.environment }}
         run: |
+          set -euo pipefail
+
+          echo "=== Listing all images in ${REPO_NAME}:"
+          aws ecr list-images \
+            --repository-name ${REPO_NAME} \
+            --query 'imageIds[*]' \
+            --output table \
+            --no-cli-pager || echo "Failed to list images"
+
           MANIFEST=$(aws ecr batch-get-image \
             --repository-name ${REPO_NAME} \
             --image-ids imageTag=latest \
@@ -407,6 +441,9 @@ jobs:
 
           if [ "$MANIFEST" = "None" ] || [ -z "$MANIFEST" ]; then
             echo "::error::Image ${REPO_NAME}:latest NOT found in ECR after push!"
+            aws ecr describe-images \
+              --repository-name ${REPO_NAME} \
+              --no-cli-pager || true
             exit 1
           fi
           echo "Image verified in ECR: ${REPO_NAME}:latest"
