@@ -66,13 +66,6 @@ resource "aws_lambda_function" "this" {
     variables = var.environment_variables
   }
 
-  lifecycle {
-    ignore_changes = [
-      source_code_hash,
-      filename
-    ]
-  }
-
   tracing_config {
     mode = var.enable_xray ? "Active" : "PassThrough"
   }
