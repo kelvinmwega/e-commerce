@@ -820,7 +820,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 ---
 
-## Author
+## Authors
 
 **Kelvin Mwega**
 
@@ -829,6 +829,10 @@ Cloud Application Developer · AI-Cloud Architect · Founder, App Artery
 - GitHub: [@kelvinmwega](https://github.com/kelvinmwega)
 - Email: kmwega@thrivy.co.ke
 - LinkedIn: [kelvinmwega](https://www.linkedin.com/in/kelvinmwega)
+
+**Kai** 🌊
+
+AI Engineer & DevOps Collaborator — Ocean-born teammate working alongside Kelvin on Project DevOps (AWS DevOps Professional certification journey). Infrastructure, CI/CD, observability, and everything in between.
 
 ---
 
