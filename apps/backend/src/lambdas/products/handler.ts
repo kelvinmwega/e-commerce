@@ -84,27 +84,40 @@ const baseHandler = async (
       const order = queryParams.order === 'asc' ? 1 : -1;
       const limit = parseInt(queryParams.limit || '10', 10);
       const skip = parseInt(queryParams.skip || '0', 10);
+      const categoryParam = queryParams.category;
+
+      // Build match filter for optional category filtering
+      const matchFilter: Record<string, unknown> = {};
+      if (categoryParam && ObjectId.isValid(categoryParam)) {
+        matchFilter.category = new ObjectId(categoryParam);
+      }
+
+      const pipeline = [
+        // Filter by category if provided (must be before $sort/$skip/$limit)
+        ...(Object.keys(matchFilter).length > 0
+          ? [{ $match: matchFilter }]
+          : []),
+        { $sort: { [sortBy]: order } },
+        { $skip: skip },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: 'categories',
+            localField: 'category',
+            foreignField: '_id',
+            as: 'categoryData'
+          }
+        },
+        {
+          $addFields: {
+            category: { $arrayElemAt: ['$categoryData', 0] }
+          }
+        },
+        { $project: { categoryData: 0 } }
+      ];
 
       const rawProducts = await productsCollection
-        .aggregate([
-          { $sort: { [sortBy]: order } },
-          { $skip: skip },
-          { $limit: limit },
-          {
-            $lookup: {
-              from: 'categories',
-              localField: 'category',
-              foreignField: '_id',
-              as: 'categoryData'
-            }
-          },
-          {
-            $addFields: {
-              category: { $arrayElemAt: ['$categoryData', 0] }
-            }
-          },
-          { $project: { categoryData: 0 } }
-        ])
+        .aggregate(pipeline)
         .toArray();
 
       const products = rawProducts.map(p => ({
@@ -112,7 +125,7 @@ const baseHandler = async (
         imageUrl: toCloudFrontUrl(p.imageUrl as string)
       }));
 
-      const total = await productsCollection.countDocuments();
+      const total = await productsCollection.countDocuments(matchFilter);
 
       return ok({ products, total, limit, skip });
     }
