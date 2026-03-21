@@ -2,6 +2,23 @@
  * Product domain types
  */
 
+/**
+ * Physical dimensions of a part (all values in mm/kg unless noted).
+ * Optional — not all parts have meaningful dimensional data.
+ */
+export interface ProductDimensions {
+  length?: number; // mm
+  width?: number; // mm
+  height?: number; // mm
+  weight?: number; // kg
+}
+
+/**
+ * Free-form key-value specs (e.g. "Material": "Steel", "Thread pitch": "M12x1.5").
+ * Allows per-part-type attributes without forcing a rigid schema.
+ */
+export type ProductSpecifications = Record<string, string>;
+
 export interface Product {
   _id: string;
   name: string;
@@ -15,6 +32,10 @@ export interface Product {
     contentType: string;
   };
   shipping: boolean;
+  dimensions?: ProductDimensions;
+  specifications?: ProductSpecifications;
+  sku?: string;
+  brand?: string;
   createdAt: Date;
   updatedAt: Date;
 }

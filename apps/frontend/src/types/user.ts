@@ -4,7 +4,7 @@ export interface User {
   email: string;
   about?: string;
   role: number; // 0 = user, 1 = admin
-  history: any[]; // Purchase history
+  history: string[]; // Purchase history (array of order IDs)
   createdAt?: string;
   updatedAt?: string;
 }

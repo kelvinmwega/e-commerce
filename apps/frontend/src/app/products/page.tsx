@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { Suspense } from 'react';
+import Link from 'next/link';
 import ProductGrid from '@/components/products/product-grid';
 import { getProducts, getCategories } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -68,7 +69,7 @@ export default async function ProductsPage({
           size="sm"
           asChild
         >
-          <a href="/products">All</a>
+          <Link href="/products">All</Link>
         </Button>
         {categories.map(category => (
           <Button
@@ -77,7 +78,9 @@ export default async function ProductsPage({
             size="sm"
             asChild
           >
-            <a href={`/products?category=${category._id}`}>{category.name}</a>
+            <Link href={`/products?category=${category._id}`}>
+              {category.name}
+            </Link>
           </Button>
         ))}
       </div>

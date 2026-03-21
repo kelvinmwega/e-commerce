@@ -51,7 +51,7 @@ export class ServerError extends APIError {
   constructor(
     message = 'Server error occurred',
     statusCode: number = 500,
-    public details?: Record<string, any>
+    public details?: Record<string, unknown>
   ) {
     super(message, statusCode, 'SERVER_ERROR');
     this.name = 'ServerError';
@@ -65,7 +65,7 @@ export class ClientError extends APIError {
   constructor(
     message: string,
     statusCode: number = 400,
-    public details?: Record<string, any>
+    public details?: Record<string, unknown>
   ) {
     super(message, statusCode, 'CLIENT_ERROR');
     this.name = 'ClientError';

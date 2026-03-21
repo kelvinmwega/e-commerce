@@ -53,7 +53,7 @@ export const authOptions: NextAuthOptions = {
           if (data.token && data.user) {
             user.id = data.user._id;
             user.role = data.user.role;
-            (user as any).accessToken = data.token;
+            (user as { accessToken?: string }).accessToken = data.token;
             return true;
           }
           return false;
@@ -67,7 +67,8 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = user.role;
-        token.accessToken = (user as any).accessToken ?? user.accessToken;
+        token.accessToken =
+          (user as { accessToken?: string }).accessToken ?? user.accessToken;
       }
       return token;
     },
