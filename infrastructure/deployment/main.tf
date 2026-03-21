@@ -520,3 +520,42 @@ module "frontend_cloudfront" {
 
   depends_on = [module.frontend_alb]
 }
+
+# =============================================================================
+# DNS — Custom Domain Wiring
+# =============================================================================
+# Connects api.<project>.<domain> → API Gateway
+# and      app.<project>.<domain> → ALB (frontend)
+#
+# Certificates and the Route 53 hosted zone are managed centrally in the
+# thrivy-infrastructure repo. Provide the ARNs and zone_id as tfvars.
+#
+# dns_mode = "cname" (default for thrivy.co.ke):
+#   Route 53 records are NOT created. Instead, Terraform outputs the
+#   CNAME values you need to add manually in CPanel Zone Editor.
+#
+# dns_mode = "full" (e.g. app-artery.com):
+#   Route 53 alias A records are created automatically.
+
+module "dns" {
+  source = "./modules/dns"
+
+  enabled      = var.enable_custom_domain
+  project_name = local.project_name
+  domain_name  = var.custom_domain_name != "" ? join(".", slice(split(".", var.custom_domain_name), 1, length(split(".", var.custom_domain_name)))) : ""
+  zone_id      = var.dns_zone_id
+  dns_mode     = var.dns_mode
+  environment  = var.environment
+
+  # API Gateway
+  api_gateway_id          = module.api_gateway.api_id
+  api_gateway_stage       = module.api_gateway.stage_name
+  api_acm_certificate_arn = var.api_acm_certificate_arn
+
+  # Frontend ALB
+  alb_dns_name                 = var.enable_frontend_ecs ? module.frontend_alb[0].alb_dns_name : ""
+  alb_zone_id                  = var.enable_frontend_ecs ? module.frontend_alb[0].alb_zone_id : ""
+  frontend_acm_certificate_arn = var.frontend_acm_certificate_arn
+
+  tags = local.common_tags
+}

@@ -248,6 +248,9 @@ jobs:
       api_url: ${{ steps.outputs.outputs.api_url }}
       ecr_repo_url: ${{ steps.outputs.outputs.ecr_repo_url }}
       environment: ${{ needs.build-shared.outputs.environment }}
+      api_custom_domain: ${{ steps.outputs.outputs.api_custom_domain }}
+      app_custom_domain: ${{ steps.outputs.outputs.app_custom_domain }}
+      cpanel_cname_records: ${{ steps.outputs.outputs.cpanel_cname_records }}
     environment:
       name: ${{ needs.build-shared.outputs.environment }}
       url: ${{ steps.outputs.outputs.api_url }}
@@ -366,6 +369,16 @@ jobs:
         run: |
           API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
           echo "api_url=${API_URL}" >> $GITHUB_OUTPUT
+
+          # Custom domain URLs (empty string if not enabled)
+          API_CUSTOM=$(terraform output -raw api_custom_domain 2>/dev/null || echo "")
+          APP_CUSTOM=$(terraform output -raw app_custom_domain 2>/dev/null || echo "")
+          echo "api_custom_domain=${API_CUSTOM}" >> $GITHUB_OUTPUT
+          echo "app_custom_domain=${APP_CUSTOM}" >> $GITHUB_OUTPUT
+
+          # CPanel CNAME instructions (cname mode only)
+          CPANEL_RECORDS=$(terraform output -json cpanel_cname_records 2>/dev/null || echo "{}")
+          echo "cpanel_cname_records=${CPANEL_RECORDS}" >> $GITHUB_OUTPUT
 
           # Get ECR repository URL for the image push step
           ECR_REPO_URL=$(terraform output -raw ecr_repository_url 2>/dev/null || echo "")
@@ -590,21 +603,51 @@ jobs:
           ENV="${{ needs.build-shared.outputs.environment }}"
           API_URL="${{ needs.deploy-foundation.outputs.api_url }}"
           FRONTEND_URL="${{ needs.deploy-frontend-infra.outputs.frontend_url }}"
+          API_CUSTOM="${{ needs.deploy-foundation.outputs.api_custom_domain }}"
+          APP_CUSTOM="${{ needs.deploy-foundation.outputs.app_custom_domain }}"
+          CPANEL_RECORDS='${{ needs.deploy-foundation.outputs.cpanel_cname_records }}'
           BACKEND_HEALTH="${{ steps.health.outputs.backend }}"
           FRONTEND_HEALTH="${{ steps.health.outputs.frontend }}"
 
-          # Status emoji
-          [ "$BACKEND_HEALTH" = "healthy" ] && BE_ICON="pass" || BE_ICON="fail"
-          [ "$FRONTEND_HEALTH" = "healthy" ] && FE_ICON="pass" || FE_ICON="fail"
           [ "${{ needs.deploy-foundation.result }}" = "success" ] && [ "${{ needs.deploy-frontend-infra.result }}" = "success" ] && OVERALL="Deployment Successful" || OVERALL="Deployment Had Issues"
+
+          # ── Live URLs ────────────────────────────────────────────────────
+          echo "▶ API (AWS):      ${API_URL}"
+          echo "▶ Frontend (AWS): ${FRONTEND_URL}"
+          [ -n "${API_CUSTOM}" ]  && echo "▶ API (custom):   ${API_CUSTOM}"
+          [ -n "${APP_CUSTOM}" ]  && echo "▶ App (custom):   ${APP_CUSTOM}"
+
+          # ── CPanel CNAME reminder (cname mode) ───────────────────────────
+          if [ "${CPANEL_RECORDS}" != "{}" ] && [ -n "${CPANEL_RECORDS}" ]; then
+            echo ""
+            echo "══ CPanel CNAME Records (add these in CPanel → Zone Editor) ════"
+            echo "${CPANEL_RECORDS}" | python3 -c "
+          import sys, json
+          records = json.load(sys.stdin)
+          for host, target in records.items():
+              print(f'  {host}  →  {target}')
+          " 2>/dev/null || echo "${CPANEL_RECORDS}"
+            echo "═══════════════════════════════════════════════════════════════"
+          fi
 
           cat >> $GITHUB_STEP_SUMMARY << EOF
           # ${OVERALL}
 
-          | Service | URL | Health | Deploy |
-          |---------|-----|--------|--------|
-          | **Backend API** | ${API_URL} | ${BACKEND_HEALTH} | ${{ needs.deploy-foundation.result }} |
-          | **Frontend** | ${FRONTEND_URL} | ${FRONTEND_HEALTH} | ${{ needs.deploy-frontend-infra.result }} |
+          ## 🔗 Live URLs
+
+          | Service | Default AWS URL | Custom Domain |
+          |---------|----------------|---------------|
+          | **Backend API** | ${API_URL} | ${API_CUSTOM:-_not configured_} |
+          | **Frontend App** | ${FRONTEND_URL} | ${APP_CUSTOM:-_not configured_} |
+
+          ## Health
+
+          | Service | Status | Deploy Result |
+          |---------|--------|---------------|
+          | **Backend API** | ${BACKEND_HEALTH} | ${{ needs.deploy-foundation.result }} |
+          | **Frontend** | ${FRONTEND_HEALTH} | ${{ needs.deploy-frontend-infra.result }} |
+
+          ## Deploy Info
 
           | Property | Value |
           |----------|-------|
@@ -613,4 +656,13 @@ jobs:
           | **Commit** | \`${{ github.sha }}\` |
           | **Triggered by** | @${{ github.actor }} |
           | **Workflow** | [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |
+
+          $([ "${CPANEL_RECORDS}" != "{}" ] && [ -n "${CPANEL_RECORDS}" ] && echo "## ⚠️ CPanel Setup Required
+
+          Your domain uses CPanel DNS. Add these CNAME records in **CPanel → Zone Editor**:
+
+          \`\`\`json
+          ${CPANEL_RECORDS}
+          \`\`\`
+          " || echo "")
           EOF

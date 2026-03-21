@@ -245,3 +245,14 @@ frontend_cloudfront_price_class = "PriceClass_100" # US, Canada, Europe
 # - Other services: ~$10-20
 # TOTAL PRODUCTION COST: ~$150-270/month (scales with traffic)
 # =============================================================================
+
+# =============================================================================
+# DNS / CUSTOM DOMAIN (prod)
+# =============================================================================
+
+enable_custom_domain = false
+dns_mode             = "cname"
+# custom_domain_name     = "car-parts.thrivy.co.ke"
+# dns_zone_id            = ""
+# api_acm_certificate_arn    = ""
+# frontend_acm_certificate_arn = ""
