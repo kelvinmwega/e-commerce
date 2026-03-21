@@ -45,6 +45,21 @@ Examples:
 - Never use `|| true` or swallow errors silently in build or install steps.
 - When piping commands in shell, be aware that pipeline exit code defaults to the last command — use `pipefail` or avoid piping when the upstream exit code matters.
 
+### API Response Envelope Consistency
+
+All backend Lambda handlers in this project return a wrapped envelope:
+```ts
+{ success: boolean; data: T; message?: string }
+```
+via the shared `ok()` / `created()` helpers in `@layer/http`.
+
+When writing or reviewing frontend API client functions (`apps/frontend/src/lib/api.ts`):
+
+- **Always** type `fetchAPI<{ success: boolean; data: T }>` and return `response.data` — never `fetchAPI<T>` directly.
+- Flag any function that calls `fetchAPI<T>` where `T` is the domain type (e.g. `fetchAPI<Product>`, `fetchAPI<Category>`) — this almost certainly means the envelope is not being unwrapped and the caller will receive `{ success, data }` instead of the actual resource.
+- Cross-check: for every `GET /resource/:id` or `POST /resource` endpoint, confirm the frontend unwraps `response.data`.
+- The only exceptions are endpoints that return a plain `{ message }` (e.g. delete operations) or routes proxied through Next.js API routes which handle unwrapping themselves.
+
 ### Security
 
 - Never commit secrets, tokens, or credentials. Use environment variables.

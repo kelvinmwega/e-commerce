@@ -265,7 +265,11 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getCategory(id: string): Promise<Category> {
-  return fetchAPI<Category>(`/categories/${id}`);
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Category;
+  }>(`/categories/${id}`);
+  return response.data;
 }
 
 export async function createCategory(
