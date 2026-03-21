@@ -19,7 +19,7 @@ echo "📦 Installing dependencies..."
 if [ "$CI" = "true" ] || [ "$GITHUB_ACTIONS" = "true" ]; then
   echo "🔧 CI environment detected - using native npm install (Linux binaries)"
   cd dist/layers/nodejs
-  npm ci --production --omit=dev 2>&1 | grep -v 'npm notice'
+  npm ci --production --omit=dev --loglevel=error
   cd ../../..
 else
   # Local environment - check OS
@@ -39,7 +39,7 @@ else
       -w /var/task \
       --platform linux/amd64 \
       node:20-alpine \
-      sh -c "apk add --no-cache python3 make g++ && npm ci --production --omit=dev 2>&1 | grep -v 'npm notice'"
+      sh -c "apk add --no-cache python3 make g++ && npm ci --production --omit=dev --loglevel=error"
 
     echo "✅ Dependencies installed with Linux binaries via Docker"
   else
