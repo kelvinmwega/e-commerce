@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ShoppingCart, User, LogOut, LayoutDashboard } from 'lucide-react';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { ProgressLink } from '@/components/ui/progress-link';
 
 export default function Navigation() {
   const { data: session, status } = useSession();
@@ -23,19 +24,22 @@ export default function Navigation() {
     <nav className="border-b">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <div className="flex items-center gap-6">
-          <Link href="/" className="text-xl font-bold">
+          <ProgressLink href="/" className="text-xl font-bold">
             Car Parts Store
-          </Link>
+          </ProgressLink>
           <div className="hidden items-center gap-4 md:flex">
-            <Link href="/" className="text-sm font-medium hover:underline">
+            <ProgressLink
+              href="/"
+              className="text-sm font-medium hover:underline"
+            >
               Home
-            </Link>
-            <Link
+            </ProgressLink>
+            <ProgressLink
               href="/products"
               className="text-sm font-medium hover:underline"
             >
               Products
-            </Link>
+            </ProgressLink>
           </div>
         </div>
 

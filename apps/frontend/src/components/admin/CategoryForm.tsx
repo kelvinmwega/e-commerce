@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,8 +9,9 @@ import { categorySchema, CategoryInput } from '@/lib/validations';
 import { createCategory, updateCategory } from '@/lib/api';
 import { Category } from '@/types/product';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { useApiLoader } from '@/hooks/use-api-loader';
 import { Button } from '@/components/ui/button';
+import { LoadingButton } from '@/components/ui/loading-button';
 import {
   Dialog,
   DialogContent,
@@ -41,7 +42,7 @@ export function CategoryForm({
   onOpenChange,
   onSuccess
 }: CategoryFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
+  const { isLoading, isColdStart, run } = useApiLoader();
   const { data: session } = useSession();
   const { toast } = useToast();
   const router = useRouter();
@@ -74,9 +75,7 @@ export function CategoryForm({
       return;
     }
 
-    setIsLoading(true);
-
-    try {
+    await run(async () => {
       if (isEditMode && category) {
         await updateCategory(category._id, values.name, session.accessToken);
         toast({
@@ -90,21 +89,18 @@ export function CategoryForm({
           description: 'Category created successfully'
         });
       }
-
       onOpenChange(false);
       form.reset();
       onSuccess();
       router.refresh();
-    } catch (error) {
+    }).catch(error => {
       toast({
         title: 'Error',
         description:
           error instanceof Error ? error.message : 'Something went wrong',
         variant: 'destructive'
       });
-    } finally {
-      setIsLoading(false);
-    }
+    });
   }
 
   return (
@@ -141,10 +137,14 @@ export function CategoryForm({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <LoadingButton
+                type="submit"
+                isLoading={isLoading}
+                isColdStart={isColdStart}
+                coldStartText="Warming up…"
+              >
                 {isEditMode ? 'Update Category' : 'Create Category'}
-              </Button>
+              </LoadingButton>
             </DialogFooter>
           </form>
         </Form>
