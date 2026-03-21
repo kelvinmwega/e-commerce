@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import Image from 'next/image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { productSchema, ProductInput } from '@/lib/validations';
@@ -317,10 +318,12 @@ export function ProductForm({
               {imagePreview ? (
                 <div className="relative w-full rounded-md border p-2">
                   <div className="relative mx-auto h-40 w-40 overflow-hidden rounded-md">
-                    <img
+                    <Image
                       src={imagePreview}
                       alt="Product preview"
-                      className="h-full w-full object-cover"
+                      fill
+                      className="object-cover"
+                      unoptimized
                     />
                   </div>
                   <Button
