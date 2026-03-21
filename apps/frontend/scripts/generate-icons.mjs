@@ -27,7 +27,7 @@ function createSvg(size) {
   <text x="50%" y="48%" text-anchor="middle" dominant-baseline="central"
         font-family="system-ui, -apple-system, sans-serif" font-weight="700"
         font-size="${fontSize}" fill="#ffffff" letter-spacing="${Math.round(size * 0.02)}">CP</text>
-  <text x="50%" y="${Math.round(size * 0.72)}%" text-anchor="middle"
+  <text x="50%" y="72%" text-anchor="middle"
         font-family="system-ui, -apple-system, sans-serif" font-weight="400"
         font-size="${subtextSize}" fill="#94a3b8">AUTO PARTS</text>
   <!-- Wrench accent -->

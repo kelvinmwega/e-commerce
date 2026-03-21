@@ -1,7 +1,8 @@
+import type { Metadata } from 'next';
 import { WifiOff } from 'lucide-react';
 import { OfflineRetryButton } from '@/components/pwa/offline-retry-button';
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Offline — Car Parts Store'
 };
 

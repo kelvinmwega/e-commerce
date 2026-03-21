@@ -11,9 +11,14 @@ const withPWA = withPWAInit({
   },
   workboxOptions: {
     runtimeCaching: [
-      // API calls — NetworkFirst with 10s timeout
+      // Backend API calls (AWS API Gateway + Next.js /api routes) — NetworkFirst
+      // Matches: execute-api.*.amazonaws.com (API GW), localhost:*/api/*, and /api/* paths.
+      // This covers NEXT_PUBLIC_API_URL regardless of whether it contains "/api/" in the path.
       {
-        urlPattern: /^https?:\/\/.*\/api\/.*/i,
+        urlPattern: ({ url }: { url: URL }) =>
+          url.hostname.includes('execute-api') ||
+          url.hostname.includes('amazonaws.com') ||
+          url.pathname.startsWith('/api/'),
         handler: 'NetworkFirst',
         options: {
           cacheName: 'api-cache',
@@ -57,9 +62,15 @@ const withPWA = withPWAInit({
           }
         }
       },
-      // Pages — NetworkFirst with stale-while-revalidate
+      // Same-origin page navigations only — NetworkFirst.
+      // Scoped to navigate requests on our own origin to avoid accidentally
+      // caching third-party resources under pages-cache.
       {
-        urlPattern: /^https?:\/\/.*/i,
+        urlPattern: ({ url, request }: { url: URL; request: Request }) =>
+          request.mode === 'navigate' &&
+          url.origin ===
+            (self as unknown as { location: { origin: string } }).location
+              .origin,
         handler: 'NetworkFirst',
         options: {
           cacheName: 'pages-cache',
