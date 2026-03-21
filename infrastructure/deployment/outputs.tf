@@ -182,13 +182,13 @@ output "deployment_summary" {
 # =============================================================================
 
 output "api_custom_domain" {
-  description = "Custom domain for the API (e.g. api.car-parts.thrivy.co.ke)"
-  value       = module.dns.api_fqdn != "" ? "https://${module.dns.api_fqdn}" : null
+  description = "Custom domain for the API (e.g. api.car-parts.thrivy.co.ke). Only set when the API Gateway custom domain resource was actually created."
+  value       = module.dns.api_fqdn != "" && module.dns.api_gateway_target != null ? "https://${module.dns.api_fqdn}" : null
 }
 
 output "app_custom_domain" {
-  description = "Custom domain for the frontend app (e.g. app.car-parts.thrivy.co.ke)"
-  value       = module.dns.app_fqdn != "" ? "https://${module.dns.app_fqdn}" : null
+  description = "Custom domain for the frontend app (e.g. app.car-parts.thrivy.co.ke). Only set when the ALB is running and a custom domain is configured."
+  value       = module.dns.app_fqdn != "" && var.enable_frontend_ecs ? "https://${module.dns.app_fqdn}" : null
 }
 
 output "cpanel_cname_records" {

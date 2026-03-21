@@ -71,7 +71,7 @@ variable "api_gateway_stage" {
 variable "api_acm_certificate_arn" {
   description = <<-EOT
     ACM certificate ARN covering api.<project>.<domain>.
-    Must be in us-east-1 for edge-optimised API Gateway.
+    Must be in the same region as the API Gateway (regional cert).
     Obtain the ARN from thrivy-infrastructure outputs.
   EOT
   type        = string

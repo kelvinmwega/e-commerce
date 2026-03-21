@@ -32,8 +32,8 @@ locals {
   # Build the FQDNs for each target
   api_fqdn       = var.enabled && var.domain_name != "" ? "api.${var.project_name}.${var.domain_name}" : ""
   app_fqdn       = var.enabled && var.domain_name != "" ? "app.${var.project_name}.${var.domain_name}" : ""
-  create_api     = var.enabled && var.api_gateway_id != "" && var.api_acm_certificate_arn != ""
-  create_app     = var.enabled && var.alb_dns_name != "" && var.frontend_acm_certificate_arn != ""
+  create_api     = var.enabled && local.api_fqdn != "" && var.api_gateway_id != "" && var.api_acm_certificate_arn != ""
+  create_app     = var.enabled && local.app_fqdn != "" && var.alb_dns_name != "" && var.frontend_acm_certificate_arn != ""
   create_route53 = var.dns_mode == "full" && var.zone_id != ""
 }
 
@@ -41,8 +41,8 @@ locals {
 # API GATEWAY — Custom Domain Name
 # =============================================================================
 # This resource tells API Gateway to listen on our custom domain.
-# It uses an edge-optimised endpoint (routed via CloudFront globally)
-# which requires an ACM cert in us-east-1.
+# Uses a REGIONAL endpoint — the ACM certificate must be in the same
+# region as the API Gateway (not us-east-1 unless that is your region).
 
 resource "aws_api_gateway_domain_name" "api" {
   count = local.create_api ? 1 : 0

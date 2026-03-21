@@ -19,6 +19,16 @@ locals {
     }
   )
 
+  # Validate custom domain prerequisites at plan time.
+  # Terraform will error with a clear message rather than creating broken resources.
+  _dns_domain_required = var.enable_custom_domain && var.custom_domain_name == "" ? tobool(
+    "enable_custom_domain = true requires custom_domain_name to be set."
+  ) : true
+
+  _dns_zone_required = var.enable_custom_domain && var.dns_mode == "full" && var.dns_zone_id == "" ? tobool(
+    "dns_mode = \"full\" requires dns_zone_id to be set (Route 53 hosted zone ID from thrivy-infrastructure)."
+  ) : true
+
   # Lambda function configurations
   lambda_functions = {
     auth = {
