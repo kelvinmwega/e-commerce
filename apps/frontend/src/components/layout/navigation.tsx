@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { ShoppingCart, User, LogOut, LayoutDashboard } from 'lucide-react';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
 
 export default function Navigation() {
   const { data: session, status } = useSession();
@@ -42,6 +43,7 @@ export default function Navigation() {
           <Button variant="ghost" size="icon">
             <ShoppingCart className="h-5 w-5" />
           </Button>
+          <ThemeToggle />
 
           {status === 'loading' ? (
             <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
