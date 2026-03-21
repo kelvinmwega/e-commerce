@@ -175,7 +175,7 @@ resource "aws_lambda_layer_version" "shared" {
   filename            = "${path.module}/../../apps/backend/dist/shared-layer.zip"
   layer_name          = "${local.project_name}-shared-${var.environment}"
   compatible_runtimes = [var.lambda_runtime]
-  source_code_hash    = filebase64sha256("${path.module}/../../apps/backend/dist/shared-layer.zip")
+  source_code_hash    = try(filebase64sha256("${path.module}/../../apps/backend/dist/shared-layer.zip"), null)
 
   description = "Shared dependencies: DB client, HTTP utils, logger, validation, JWT, S3 utils"
 }
