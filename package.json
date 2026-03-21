@@ -49,6 +49,9 @@
     "prettier": "^3.4.2",
     "typescript": "^5.7.2"
   },
+  "overrides": {
+    "tar": "^7.5.12"
+  },
   "keywords": [
     "monorepo",
     "e-commerce",

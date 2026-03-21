@@ -41,23 +41,22 @@ const toastVariants = cva(
 );
 
 interface ToastProps
-  extends React.HTMLAttributes<HTMLLIElement>,
-    VariantProps<typeof toastVariants> {
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
+  extends
+    React.ComponentPropsWithoutRef<typeof ToastPrimitives.Root>,
+    VariantProps<typeof toastVariants> {}
 
-const Toast = React.forwardRef<HTMLLIElement, ToastProps>(
-  ({ className, variant, ...props }, ref) => {
-    return (
-      <ToastPrimitives.Root
-        ref={ref}
-        className={cn(toastVariants({ variant }), className)}
-        {...props}
-      />
-    );
-  }
-);
+const Toast = React.forwardRef<
+  React.ElementRef<typeof ToastPrimitives.Root>,
+  ToastProps
+>(({ className, variant, ...props }, ref) => {
+  return (
+    <ToastPrimitives.Root
+      ref={ref}
+      className={cn(toastVariants({ variant }), className)}
+      {...props}
+    />
+  );
+});
 Toast.displayName = ToastPrimitives.Root.displayName;
 
 interface ToastActionProps extends React.HTMLAttributes<HTMLButtonElement> {
