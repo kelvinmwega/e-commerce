@@ -1,9 +1,14 @@
 import { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { signIn as apiSignIn } from '@/lib/api';
+import GoogleProvider from 'next-auth/providers/google';
+import { signIn as apiSignIn, googleSignIn } from '@/lib/api';
 
 export const authOptions: NextAuthOptions = {
   providers: [
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!
+    }),
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
@@ -41,11 +46,28 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
+    async signIn({ user, account }) {
+      if (account?.provider === 'google') {
+        try {
+          const data = await googleSignIn({ idToken: account.id_token! });
+          if (data.token && data.user) {
+            user.id = data.user._id;
+            user.role = data.user.role;
+            (user as any).accessToken = data.token;
+            return true;
+          }
+          return false;
+        } catch {
+          return false;
+        }
+      }
+      return true;
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
-        token.accessToken = user.accessToken;
+        token.accessToken = (user as any).accessToken ?? user.accessToken;
       }
       return token;
     },

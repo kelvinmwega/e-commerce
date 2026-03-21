@@ -7,6 +7,7 @@ import middy from '@middy/core';
 import httpJsonBodyParser from '@middy/http-json-body-parser';
 import httpErrorHandler from '@middy/http-error-handler';
 import { z } from 'zod';
+import { OAuth2Client } from 'google-auth-library';
 
 import { getMongoClient } from '@layer/db-client';
 import {
@@ -27,6 +28,8 @@ import {
 import { signToken } from '@layer/jwt';
 import { hashPassword, comparePassword } from '@layer/bcrypt';
 import { jsonParseErrorHandler } from '@layer/middleware';
+
+const googleClient = new OAuth2Client();
 
 // Validation Schemas
 const SignupSchema = z.object({
@@ -169,6 +172,94 @@ const baseHandler = async (
         },
         'Login successful'
       );
+    }
+
+    // POST /auth/google
+    if (method === 'POST' && path.includes('/google')) {
+      const body = event.body as unknown as Record<string, unknown>;
+      const idToken = body?.idToken;
+
+      if (!idToken || typeof idToken !== 'string') {
+        return badRequest('idToken is required');
+      }
+
+      // Verify Google ID token
+      let googlePayload: {
+        sub: string;
+        email: string;
+        name: string;
+        picture: string;
+      };
+      try {
+        const ticket = await googleClient.verifyIdToken({
+          idToken,
+          audience: process.env.GOOGLE_CLIENT_ID
+        });
+        const payload = ticket.getPayload();
+        if (!payload || !payload.sub || !payload.email) {
+          return unauthorized('Invalid Google token');
+        }
+        googlePayload = {
+          sub: payload.sub,
+          email: payload.email,
+          name: payload.name || '',
+          picture: payload.picture || ''
+        };
+      } catch (err) {
+        log.warn({ err }, 'Google token verification failed');
+        return unauthorized('Invalid or expired Google token');
+      }
+
+      const { sub: googleId, email, name, picture } = googlePayload;
+
+      // Upsert user: find by googleId OR email
+      let user = await usersCollection.findOne({
+        $or: [{ googleId }, { email: email.toLowerCase() }]
+      });
+
+      if (user) {
+        // Attach googleId if legacy user doesn't have it
+        if (!user.googleId) {
+          await usersCollection.updateOne(
+            { _id: user._id },
+            { $set: { googleId, picture, updatedAt: new Date() } }
+          );
+          user = await usersCollection.findOne({ _id: user._id });
+        }
+      } else {
+        // Create new user
+        const result = await usersCollection.insertOne({
+          name,
+          email: email.toLowerCase(),
+          googleId,
+          picture,
+          password: null,
+          about: '',
+          role: 0,
+          history: [],
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+        user = await usersCollection.findOne({ _id: result.insertedId });
+      }
+
+      if (!user) {
+        return serverError('User upsert failed');
+      }
+
+      // Sign JWT
+      const token = await signToken({
+        sub: user._id.toString(),
+        email: user.email as string,
+        role: (user.role as number).toString()
+      });
+
+      // Strip password from response
+      const { password: _pw, ...userResponse } = user;
+
+      log.info({ userId: user._id, email }, 'Google sign-in successful');
+
+      return ok({ token, user: userResponse }, 'Login successful');
     }
 
     return badRequest('Unsupported route');

@@ -155,6 +155,23 @@ export async function signIn(data: SignInData): Promise<AuthResponse> {
 }
 
 /**
+ * Google sign-in — called server-side from NextAuth signIn callback
+ */
+export async function googleSignIn(data: {
+  idToken: string;
+}): Promise<AuthResponse> {
+  const response = await fetchAPI<{
+    success: boolean;
+    data: AuthResponse;
+    message: string;
+  }>('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  return response.data;
+}
+
+/**
  * Sign up user - uses Next.js API route to avoid CORS issues
  * The API route proxies the request to AWS API Gateway
  */
