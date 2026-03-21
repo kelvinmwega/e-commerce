@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 
 interface UseApiLoaderOptions {
   /**
@@ -23,6 +23,10 @@ interface UseApiLoaderReturn {
  *
  * `isColdStart` becomes true if the call takes > coldStartThresholdMs,
  * so you can show a "warming up..." message on buttons.
+ *
+ * Note: `run` is not concurrency-safe for multiple simultaneous calls.
+ * This is intentional — all consuming components disable their trigger
+ * button while loading, making concurrent invocations impossible from the UI.
  */
 export function useApiLoader({
   coldStartThresholdMs = 2000
@@ -30,14 +34,31 @@ export function useApiLoader({
   const [isLoading, setIsLoading] = useState(false);
   const [isColdStart, setIsColdStart] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      // Clear any pending cold-start timer on unmount
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   const run = useCallback(
     async <T>(fn: () => Promise<T>): Promise<T> => {
-      setIsLoading(true);
-      setIsColdStart(false);
+      if (isMountedRef.current) {
+        setIsLoading(true);
+        setIsColdStart(false);
+      }
 
       timerRef.current = setTimeout(() => {
-        setIsColdStart(true);
+        if (isMountedRef.current) {
+          setIsColdStart(true);
+        }
       }, coldStartThresholdMs);
 
       try {
@@ -48,8 +69,10 @@ export function useApiLoader({
           clearTimeout(timerRef.current);
           timerRef.current = null;
         }
-        setIsLoading(false);
-        setIsColdStart(false);
+        if (isMountedRef.current) {
+          setIsLoading(false);
+          setIsColdStart(false);
+        }
       }
     },
     [coldStartThresholdMs]

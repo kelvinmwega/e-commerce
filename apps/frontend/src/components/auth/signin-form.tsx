@@ -34,9 +34,17 @@ export default function SignInForm() {
   const isAnyLoading = credentials.isLoading || google.isLoading;
 
   async function handleGoogleSignIn() {
-    await google.run(async () => {
-      await signIn('google', { callbackUrl: '/' });
-    });
+    await google
+      .run(async () => {
+        await signIn('google', { callbackUrl: '/' });
+      })
+      .catch(() => {
+        toast({
+          title: 'Error',
+          description: 'Failed to sign in with Google. Please try again.',
+          variant: 'destructive'
+        });
+      });
   }
 
   async function onSubmit(values: SignInInput) {

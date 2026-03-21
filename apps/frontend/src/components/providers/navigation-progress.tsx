@@ -26,7 +26,9 @@ function NavigationProgressInner() {
 
 export function NavigationProgress() {
   useEffect(() => {
-    // Inject NProgress CSS with brand-matching colour
+    // Only inject if we haven't already (e.g. pre-existing tag)
+    if (document.getElementById('nprogress-style')) return;
+
     const style = document.createElement('style');
     style.id = 'nprogress-style';
     style.textContent = `
@@ -53,11 +55,11 @@ export function NavigationProgress() {
         transform: rotate(3deg) translate(0px, -4px);
       }
     `;
-    if (!document.getElementById('nprogress-style')) {
-      document.head.appendChild(style);
-    }
+    document.head.appendChild(style);
+
+    // Only remove the tag we added, not one that was already there
     return () => {
-      document.getElementById('nprogress-style')?.remove();
+      style.remove();
     };
   }, []);
 
