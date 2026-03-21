@@ -223,7 +223,11 @@ export async function getProducts(
 }
 
 export async function getProduct(id: string): Promise<Product> {
-  return fetchAPI<Product>(`/products/${id}`);
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Product;
+  }>(`/products/${id}`);
+  return response.data;
 }
 
 export async function createProduct(
