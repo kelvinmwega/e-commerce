@@ -19,6 +19,16 @@ locals {
     }
   )
 
+  # Validate custom domain prerequisites at plan time.
+  # Terraform will error with a clear message rather than creating broken resources.
+  _dns_domain_required = var.enable_custom_domain && var.custom_domain_name == "" ? tobool(
+    "enable_custom_domain = true requires custom_domain_name to be set."
+  ) : true
+
+  _dns_zone_required = var.enable_custom_domain && var.dns_mode == "full" && var.dns_zone_id == "" ? tobool(
+    "dns_mode = \"full\" requires dns_zone_id to be set (Route 53 hosted zone ID from thrivy-infrastructure)."
+  ) : true
+
   # Lambda function configurations
   lambda_functions = {
     auth = {
@@ -165,7 +175,7 @@ resource "aws_lambda_layer_version" "shared" {
   filename            = "${path.module}/../../apps/backend/dist/shared-layer.zip"
   layer_name          = "${local.project_name}-shared-${var.environment}"
   compatible_runtimes = [var.lambda_runtime]
-  source_code_hash    = filebase64sha256("${path.module}/../../apps/backend/dist/shared-layer.zip")
+  source_code_hash    = try(filebase64sha256("${path.module}/../../apps/backend/dist/shared-layer.zip"), null)
 
   description = "Shared dependencies: DB client, HTTP utils, logger, validation, JWT, S3 utils"
 }
@@ -519,4 +529,43 @@ module "frontend_cloudfront" {
   tags = local.common_tags
 
   depends_on = [module.frontend_alb]
+}
+
+# =============================================================================
+# DNS — Custom Domain Wiring
+# =============================================================================
+# Connects api.<project>.<domain> → API Gateway
+# and      app.<project>.<domain> → ALB (frontend)
+#
+# Certificates and the Route 53 hosted zone are managed centrally in the
+# thrivy-infrastructure repo. Provide the ARNs and zone_id as tfvars.
+#
+# dns_mode = "cname" (default for thrivy.co.ke):
+#   Route 53 records are NOT created. Instead, Terraform outputs the
+#   CNAME values you need to add manually in CPanel Zone Editor.
+#
+# dns_mode = "full" (e.g. app-artery.com):
+#   Route 53 alias A records are created automatically.
+
+module "dns" {
+  source = "./modules/dns"
+
+  enabled      = var.enable_custom_domain
+  project_name = local.project_name
+  domain_name  = var.custom_domain_name != "" ? join(".", slice(split(".", var.custom_domain_name), 1, length(split(".", var.custom_domain_name)))) : ""
+  zone_id      = var.dns_zone_id
+  dns_mode     = var.dns_mode
+  environment  = var.environment
+
+  # API Gateway
+  api_gateway_id          = module.api_gateway.api_id
+  api_gateway_stage       = module.api_gateway.stage_name
+  api_acm_certificate_arn = var.api_acm_certificate_arn
+
+  # Frontend ALB
+  alb_dns_name                 = var.enable_frontend_ecs ? module.frontend_alb[0].alb_dns_name : ""
+  alb_zone_id                  = var.enable_frontend_ecs ? module.frontend_alb[0].alb_zone_id : ""
+  frontend_acm_certificate_arn = var.frontend_acm_certificate_arn
+
+  tags = local.common_tags
 }

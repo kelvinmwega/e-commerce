@@ -176,3 +176,32 @@ output "deployment_summary" {
     frontend_cloudfront_url = var.enable_frontend_ecs && var.enable_frontend_cloudfront ? "https://${module.frontend_cloudfront[0].distribution_domain_name}" : null
   }
 }
+
+# =============================================================================
+# DNS / CUSTOM DOMAIN OUTPUTS
+# =============================================================================
+
+output "api_custom_domain" {
+  description = "Custom domain for the API (e.g. api.car-parts.thrivy.co.ke). Only set when the API Gateway custom domain resource was actually created."
+  value       = module.dns.api_fqdn != "" && module.dns.api_gateway_target != null ? "https://${module.dns.api_fqdn}" : null
+}
+
+output "app_custom_domain" {
+  description = "Custom domain for the frontend app (e.g. app.car-parts.thrivy.co.ke). Only set when the ALB is running and a custom domain is configured."
+  value       = module.dns.app_fqdn != "" && var.enable_frontend_ecs ? "https://${module.dns.app_fqdn}" : null
+}
+
+output "cpanel_cname_records" {
+  description = <<-EOT
+    CNAME records to add in CPanel Zone Editor when dns_mode = "cname".
+    After Terraform apply, run:
+      terraform output -json cpanel_cname_records
+    to get the exact hostnames and values to enter in CPanel.
+  EOT
+  value       = module.dns.cpanel_cname_records
+}
+
+output "dns_setup_instructions" {
+  description = "Post-deploy DNS setup instructions"
+  value       = module.dns.enabled && module.dns.dns_mode == "cname" ? "CNAME mode: add the records from 'cpanel_cname_records' output in CPanel Zone Editor. DNS propagation takes 5-30 minutes." : null
+}

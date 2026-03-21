@@ -351,3 +351,49 @@ variable "additional_tags" {
   type        = map(string)
   default     = {}
 }
+
+# =============================================================================
+# DNS / CUSTOM DOMAIN VARIABLES
+# =============================================================================
+
+variable "enable_custom_domain" {
+  description = <<-EOT
+    Enable custom domain names for API Gateway and frontend.
+    Requires: custom_domain_name, api_acm_certificate_arn, and
+    either dns_zone_id (full mode) or manual CPanel setup (cname mode).
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "dns_zone_id" {
+  description = <<-EOT
+    Route 53 hosted zone ID for the domain.
+    Only required when dns_mode = "full".
+    Find it in the thrivy-infrastructure Terraform outputs.
+  EOT
+  type        = string
+  default     = ""
+}
+
+variable "dns_mode" {
+  description = <<-EOT
+    DNS delegation strategy:
+      "full"  — Route 53 is authoritative. Alias records created automatically.
+      "cname" — CPanel is authoritative. Outputs CNAME values for manual setup.
+    Must match the domain config in thrivy-infrastructure.
+  EOT
+  type        = string
+  default     = "cname"
+}
+
+variable "api_acm_certificate_arn" {
+  description = <<-EOT
+    ACM certificate ARN for the API custom domain.
+    Must cover api.<project>.<domain> and be a REGIONAL cert in the same
+    region as API Gateway.
+    Obtain from: thrivy-infrastructure → project outputs → regional_certificate_arn
+  EOT
+  type        = string
+  default     = ""
+}

@@ -61,3 +61,25 @@ frontend_cloudfront_price_class = "PriceClass_100"
 #   If not provided, will be auto-generated from MongoDB Atlas module
 # TF_VAR_mongodb_atlas_public_key
 # TF_VAR_mongodb_atlas_private_key
+
+# =============================================================================
+# DNS / CUSTOM DOMAIN (test)
+# =============================================================================
+# Set enable_custom_domain = true and fill in the values below once you have
+# the ACM certificate ARNs from the thrivy-infrastructure Terraform outputs.
+#
+# How to get the ARNs:
+#   cd thrivy-infrastructure/environments/production
+#   terraform output -json | jq '.project.value["car-parts"]'
+#
+# For thrivy.co.ke (dns_mode = "cname"):
+#   After apply, run: terraform output -json cpanel_cname_records
+#   and add those CNAMEs manually in CPanel → Zone Editor.
+# =============================================================================
+
+enable_custom_domain = false
+dns_mode             = "cname"
+# custom_domain_name     = "car-parts.thrivy.co.ke"  # Set to enable custom domain
+# dns_zone_id            = ""                         # Not needed for cname mode
+# api_acm_certificate_arn    = ""                     # Regional cert ARN from thrivy-infrastructure
+# frontend_acm_certificate_arn = ""                   # Regional cert ARN from thrivy-infrastructure
