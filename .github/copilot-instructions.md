@@ -1,125 +1,84 @@
-# Copilot Instructions — Car Parts E-Commerce
+# Copilot Instructions
 
-## Architecture Overview
+These instructions apply to all Copilot interactions in this repository — code suggestions, PR reviews, and chat.
 
-This is a **serverless monorepo** for an automotive e-commerce platform:
+## Language
 
-- **Backend** (`apps/backend/`): AWS Lambda functions (Node.js 20, ESM) with MongoDB Atlas
-- **Frontend** (`apps/frontend/`): Next.js 15 App Router with React 19 and shadcn/ui
-- **Shared Types** (`packages/shared-types/`): Cross-app TypeScript types (`@car-parts/shared-types`)
-- **Infrastructure** (`infrastructure/deployment/`): Terraform modules for AWS
+Use **British English** in all generated comments, documentation, variable names, and user-facing strings.
 
-## Essential Commands
+Examples:
+- "initialise" not "initialize"
+- "colour" not "color" (in comments/docs — CSS class names follow Tailwind conventions)
+- "organise" not "organize"
+- "cancelled" not "canceled"
+- "licence" (noun) / "license" (verb)
+- "behaviour" not "behavior"
 
-```bash
-npm install                           # Install all workspaces
-npm run dev:frontend                  # Frontend (localhost:3000)
-npm run build -w packages/shared-types # Rebuild shared types after changes
-npm run test -w apps/backend          # Backend tests
-npm run type-check                    # Full TypeScript check
-```
+---
 
-## Backend Patterns (Lambda)
+## Code Quality — Always Flag
 
-### Handler Structure
+### TypeScript
 
-All handlers use Middy middleware + Zod validation. Follow `apps/backend/src/lambdas/auth/handler.ts`:
+- No `any` types. Use `unknown`, a specific interface, or a type assertion with a named type (e.g. `as { accessToken?: string }`).
+- Prefer `Record<string, unknown>` over `Record<string, any>` for open-ended objects.
+- All function parameters and return types should be explicitly typed unless trivially inferred.
+- Avoid non-null assertions (`!`) unless the value is guaranteed by the call context — add a comment explaining why.
 
-```typescript
-import middy from '@middy/core';
-import { validateBody, isValidationError } from '@layer/validation';
-import { ok, badRequest, serverError } from '@layer/http';
+### React / Next.js
 
-const baseHandler = async (event, context) => {
-  const validated = validateBody(Schema, event.body);
-  if (isValidationError(validated)) return validated;
-  // ... logic
-  return ok(data);
-};
-export const handler = middy(baseHandler).use(httpJsonBodyParser());
-```
+- Never use `<a href="...">` for in-app navigation. Use `<Link>` from `next/link`.
+- Never use `<img>` directly. Use `<Image>` from `next/image` with appropriate `sizes` and `alt` props.
+- Client components (`'use client'`) must clean up side effects in `useEffect` return functions (timers, subscriptions, refs).
+- Avoid `setState` on unmounted components — guard with an `isMounted` ref or `AbortController`.
+- Server components should handle errors with `try/catch` and call `notFound()` or `redirect()` appropriately.
 
-### Layer Imports
+### Shell Scripts
 
-Use `@layer/*` alias for shared utilities. See `layers/shared/`:
+- All scripts must start with `set -e` (exit on error).
+- Never pipe through `grep` or `sed` to suppress output when the upstream command exit code matters — use flags like `--loglevel=error` or `2>/dev/null` instead.
+- Never use `|| true` to silence failures unless the failure is genuinely optional — add a comment explaining why.
 
-- `@layer/db-client` — MongoDB connection (cached)
-- `@layer/http` — Response helpers: `ok()`, `badRequest()`, `unauthorized()`
-- `@layer/validation` — Zod schemas + `validateBody()`
-- `@layer/jwt`, `@layer/bcrypt` — Auth utilities
+### API / Async
 
-### Constraints
+- Always handle promise rejections — either `await` with `try/catch` or chain `.catch()`.
+- Never use `|| true` or swallow errors silently in build or install steps.
+- When piping commands in shell, be aware that pipeline exit code defaults to the last command — use `pipefail` or avoid piping when the upstream exit code matters.
 
-- **No Express/NestJS** — pure Lambda handlers only
-- **No hardcoded secrets** — use AWS Secrets Manager via `@layer/secrets`
-- **No `any` types** — strict TypeScript required
-- **AWS SDK v3** — modular imports only
+### Security
 
-## Frontend Patterns (Next.js)
+- Never commit secrets, tokens, or credentials. Use environment variables.
+- Validate and sanitise all user input on the backend before database operations.
+- Prefer `npm ci` over `npm install` in CI/CD pipelines for deterministic installs.
 
-### Server vs Client Components
+---
 
-Default to Server Components for data fetching. Add `"use client"` only for interactivity:
+## Code Style
 
-```typescript
-// Server Component (default)
-export default async function Page() {
-  const products = await getProducts();
-  return <ProductGrid products={products} />;
-}
+- Prefer `const` over `let`; avoid `var`.
+- Use early returns to reduce nesting.
+- Keep functions small and single-purpose.
+- Destructure props and parameters where it improves readability.
+- Co-locate related logic — hooks, types, and components that belong together should live near each other.
 
-// Client Component
-"use client";
-export function SignInForm() { /* hooks, forms */ }
-```
+---
 
-### Auth & Roles
+## PR Review Priorities
 
-- Roles: `USER=0` (customer), `ADMIN=1` (administrator)
-- Route protection in `src/middleware.ts`
-- Session: `getServerSession(authOptions)` (server) or `useSession()` (client)
+When reviewing pull requests, flag the following in order of severity:
 
-### Forms
+1. **Errors** — anything that will break the build, cause a runtime crash, or introduce a security vulnerability.
+2. **Warnings** — ESLint violations, TypeScript `any` usage, missing error handling, silent failures.
+3. **Best practices** — code style, readability, patterns inconsistent with the rest of the codebase.
+4. **Suggestions** — optional improvements with clear rationale.
 
-Always use React Hook Form + Zod resolver. See `src/lib/validations.ts` for existing schemas.
+Do not flag stylistic preferences (tabs vs spaces, line length) — Prettier handles formatting.
 
-### UI Components
+---
 
-Use shadcn/ui from `src/components/ui/`. Add new: `npx shadcn-ui@latest add [component]`
+## Stack Reference
 
-## Shared Types
-
-Import from `@car-parts/shared-types`:
-
-```typescript
-import { User, Product, Category, AuthResponse, UserRole } from '@car-parts/shared-types';
-```
-
-After modifying `packages/shared-types/src/`, run: `npm run build -w packages/shared-types`
-
-## API Endpoints
-
-| Route                          | Method | Auth  | Notes           |
-| ------------------------------ | ------ | ----- | --------------- |
-| `/auth/signup`, `/auth/signin` | POST   | No    | JWT returned    |
-| `/products`                    | GET    | No    | Public catalog  |
-| `/product/create`              | POST   | Admin | Requires role=1 |
-| `/categories`                  | GET    | No    | Public          |
-| `/health`                      | GET    | No    | Health check    |
-
-## Infrastructure (Terraform)
-
-Modules in `infrastructure/deployment/modules/`: networking, security, lambda, api-gateway, storage, observability
-
-```bash
-cd infrastructure/deployment
-terraform plan -var-file=environments/test.tfvars
-```
-
-## CI/CD
-
-GitHub Actions in `.github/workflows/`:
-
-- `ci-and-deploy.yml` — main pipeline (build → test → deploy on main)
-- Shared types built first, then backend/frontend in parallel
-- Deployments: Lambda via Terraform, Frontend via Vercel
+- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui, NextAuth v4
+- **Backend**: AWS Lambda, Node.js 20, TypeScript, MongoDB, Zod, Middy
+- **Infra**: Terraform, AWS (API Gateway, ECS, ECR, CloudFront, Secrets Manager)
+- **Monorepo**: npm workspaces — `apps/frontend`, `apps/backend`, `packages/shared-types`
