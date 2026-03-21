@@ -42,6 +42,13 @@ function toCloudFrontUrl(url: string | undefined): string {
 }
 
 // Validation Schemas
+const DimensionsSchema = z.object({
+  length: z.number().positive().optional(), // mm
+  width: z.number().positive().optional(), // mm
+  height: z.number().positive().optional(), // mm
+  weight: z.number().positive().optional() // kg
+});
+
 const CreateProductSchema = z.object({
   name: z.string().min(1),
   description: z.string().min(1),
@@ -51,7 +58,11 @@ const CreateProductSchema = z.object({
   sold: z.number().int().nonnegative().default(0),
   shipping: z.boolean().default(false),
   imageBase64: z.string().optional(),
-  imageUrl: z.string().optional()
+  imageUrl: z.string().optional(),
+  sku: z.string().optional(),
+  brand: z.string().optional(),
+  dimensions: DimensionsSchema.optional(),
+  specifications: z.record(z.string(), z.string()).optional()
 });
 
 const UpdateProductSchema = CreateProductSchema.partial();

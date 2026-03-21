@@ -5,6 +5,15 @@ export interface Category {
   updatedAt?: string;
 }
 
+export interface ProductDimensions {
+  length?: number; // mm
+  width?: number; // mm
+  height?: number; // mm
+  weight?: number; // kg
+}
+
+export type ProductSpecifications = Record<string, string>;
+
 export interface Product {
   _id: string;
   name: string;
@@ -16,6 +25,10 @@ export interface Product {
   photo?: string;
   imageUrl?: string;
   shipping?: boolean;
+  dimensions?: ProductDimensions;
+  specifications?: ProductSpecifications;
+  sku?: string;
+  brand?: string;
   createdAt: string;
   updatedAt: string;
 }
