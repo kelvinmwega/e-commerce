@@ -1,5 +1,19 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
+# Type check all workspaces before commit (fail fast, cheaper than CI)
+echo "🔍 Running TypeScript type checks..."
+
+echo "  → shared-types"
+npm run type-check --workspace=packages/shared-types 2>&1 || { echo "❌ Type check failed: shared-types"; exit 1; }
+
+echo "  → backend"
+npm run type-check --workspace=apps/backend 2>&1 || { echo "❌ Type check failed: backend"; exit 1; }
+
+echo "  → frontend"
+npm run type-check --workspace=apps/frontend 2>&1 || { echo "❌ Type check failed: frontend"; exit 1; }
+
+echo "✅ Type checks passed"
+
 # Run lint-staged on staged files
 npx lint-staged
