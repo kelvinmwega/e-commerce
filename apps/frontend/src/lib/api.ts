@@ -223,7 +223,11 @@ export async function getProducts(
 }
 
 export async function getProduct(id: string): Promise<Product> {
-  return fetchAPI<Product>(`/products/${id}`);
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Product;
+  }>(`/products/${id}`);
+  return response.data;
 }
 
 export async function createProduct(
@@ -261,7 +265,11 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getCategory(id: string): Promise<Category> {
-  return fetchAPI<Category>(`/categories/${id}`);
+  const response = await fetchAPI<{
+    success: boolean;
+    data: Category;
+  }>(`/categories/${id}`);
+  return response.data;
 }
 
 export async function createCategory(
