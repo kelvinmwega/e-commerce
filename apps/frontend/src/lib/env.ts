@@ -38,15 +38,16 @@ const serverSchema = z.object({
     .union([z.string().url(), z.literal(''), z.undefined()])
     .optional()
     .transform(val => {
-      // Handle empty string or undefined
-      if (!val || val === '') {
-        // Provide default for build-time validation
-        return 'http://localhost:3000';
-      }
+      // Return as-is — NextAuth auto-detects the URL from the request
+      // when NEXTAUTH_URL is not set. Do NOT default to localhost here:
+      // that would cause silent auth failures in production (ECS) where
+      // NEXTAUTH_URL is set via the task definition but env.ts would
+      // override it with localhost during module initialisation.
+      if (!val || val === '') return undefined;
       return val;
     })
     .describe(
-      'Base URL of your Next.js app. Set explicitly via NEXTAUTH_URL env var.'
+      'Base URL of your Next.js app. Set via NEXTAUTH_URL env var in ECS task definition. Leave unset in development — NextAuth auto-detects.'
     )
 });
 
