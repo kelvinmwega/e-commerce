@@ -249,10 +249,19 @@ frontend_cloudfront_price_class = "PriceClass_100" # US, Canada, Europe
 # =============================================================================
 # DNS / CUSTOM DOMAIN (prod)
 # =============================================================================
+#
+# Target URLs (prod environment):
+#   App: https://app.car-parts.thrivy.co.ke
+#   API: https://api.car-parts.thrivy.co.ke
+#
+# Same steps as test — just different ACM cert ARN (prod cert from
+# thrivy-infrastructure if you have per-env certs, otherwise same cert).
+# =============================================================================
 
-enable_custom_domain = false
+enable_custom_domain = false # Set true once ACM ARNs are filled in
 dns_mode             = "cname"
-# custom_domain_name     = "car-parts.thrivy.co.ke"
-# dns_zone_id            = ""
-# api_acm_certificate_arn    = ""
+dns_domain_name      = "thrivy.co.ke"
+dns_project_name     = "car-parts"
+# dns_zone_id                  = ""
+# api_acm_certificate_arn      = ""
 # frontend_acm_certificate_arn = ""

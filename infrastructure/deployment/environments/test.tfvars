@@ -65,21 +65,27 @@ frontend_cloudfront_price_class = "PriceClass_100"
 # =============================================================================
 # DNS / CUSTOM DOMAIN (test)
 # =============================================================================
-# Set enable_custom_domain = true and fill in the values below once you have
-# the ACM certificate ARNs from the thrivy-infrastructure Terraform outputs.
 #
-# How to get the ARNs:
-#   cd thrivy-infrastructure/environments/production
-#   terraform output -json | jq '.project.value["car-parts"]'
+# Target URLs (test environment):
+#   App: https://app.test.car-parts.thrivy.co.ke
+#   API: https://api.test.car-parts.thrivy.co.ke
 #
-# For thrivy.co.ke (dns_mode = "cname"):
-#   After apply, run: terraform output -json cpanel_cname_records
-#   and add those CNAMEs manually in CPanel → Zone Editor.
+# Steps to activate:
+#   1. Register "car-parts" project in thrivy-infrastructure (if not done):
+#        cd thrivy-infrastructure/environments/production
+#        # Add car-parts project for thrivy.co.ke and run: terraform apply
+#   2. Get the ACM cert ARN:
+#        terraform output -json | jq '.project.value["car-parts"].regional_certificate_arn'
+#   3. Fill in the ARNs below and set enable_custom_domain = true
+#   4. Run terraform apply (deploy workflow)
+#   5. Get CNAME values: terraform output -json cpanel_cname_records
+#   6. Add those CNAMEs manually in CPanel Zone Editor
 # =============================================================================
 
-enable_custom_domain = false
-dns_mode             = "cname"
-# custom_domain_name     = "car-parts.thrivy.co.ke"  # Set to enable custom domain
-# dns_zone_id            = ""                         # Not needed for cname mode
-# api_acm_certificate_arn    = ""                     # Regional cert ARN from thrivy-infrastructure
-# frontend_acm_certificate_arn = ""                   # Regional cert ARN from thrivy-infrastructure
+enable_custom_domain = false   # Set true once ACM ARNs are filled in
+dns_mode             = "cname" # thrivy.co.ke is CPanel-managed (not Route 53)
+dns_domain_name      = "thrivy.co.ke"
+dns_project_name     = "car-parts"
+# dns_zone_id                  = ""  # Not needed for cname mode
+# api_acm_certificate_arn      = ""  # Regional cert ARN from thrivy-infrastructure output
+# frontend_acm_certificate_arn = ""  # Regional cert ARN from thrivy-infrastructure output

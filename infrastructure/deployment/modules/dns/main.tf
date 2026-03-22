@@ -29,9 +29,19 @@
 # =============================================================================
 
 locals {
-  # Build the FQDNs for each target
-  api_fqdn       = var.enabled && var.domain_name != "" ? "api.${var.project_name}.${var.domain_name}" : ""
-  app_fqdn       = var.enabled && var.domain_name != "" ? "app.${var.project_name}.${var.domain_name}" : ""
+  # Build the FQDNs using environment-scoped subdomains.
+  #
+  # Naming convention:
+  #   prod:  api.car-parts.thrivy.co.ke         (no env prefix — clean prod URLs)
+  #   test:  api.test.car-parts.thrivy.co.ke    (env prefix keeps envs isolated)
+  #
+  # Structure: {service}.{env?}.{project}.{domain}
+  #
+  env_prefix = var.environment == "prod" ? "" : "${var.environment}."
+
+  api_fqdn = var.enabled && var.domain_name != "" ? "api.${local.env_prefix}${var.project_name}.${var.domain_name}" : ""
+  app_fqdn = var.enabled && var.domain_name != "" ? "app.${local.env_prefix}${var.project_name}.${var.domain_name}" : ""
+
   create_api     = var.enabled && local.api_fqdn != "" && var.api_gateway_id != "" && var.api_acm_certificate_arn != ""
   create_app     = var.enabled && local.app_fqdn != "" && var.alb_dns_name != "" && var.frontend_acm_certificate_arn != ""
   create_route53 = var.dns_mode == "full" && var.zone_id != ""

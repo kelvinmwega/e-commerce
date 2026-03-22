@@ -397,3 +397,26 @@ variable "api_acm_certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "dns_domain_name" {
+  description = <<-EOT
+    Root domain for custom DNS (e.g. "thrivy.co.ke").
+    Used by the dns module to build subdomains:
+      prod:  api.car-parts.thrivy.co.ke
+      test:  api.test.car-parts.thrivy.co.ke
+    Separate from custom_domain_name (API Gateway legacy var).
+    Required when enable_custom_domain = true.
+  EOT
+  type        = string
+  default     = ""
+}
+
+variable "dns_project_name" {
+  description = <<-EOT
+    Project name used in DNS subdomains (e.g. "car-parts").
+    Defaults to project_name variable. Override here if the DNS-friendly
+    name differs (e.g. project_name="carparts", dns_project_name="car-parts").
+  EOT
+  type        = string
+  default     = ""
+}

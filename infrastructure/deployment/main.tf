@@ -21,8 +21,8 @@ locals {
 
   # Validate custom domain prerequisites at plan time.
   # Terraform will error with a clear message rather than creating broken resources.
-  _dns_domain_required = var.enable_custom_domain && var.custom_domain_name == "" ? tobool(
-    "enable_custom_domain = true requires custom_domain_name to be set."
+  _dns_domain_required = var.enable_custom_domain && var.dns_domain_name == "" ? tobool(
+    "enable_custom_domain = true requires dns_domain_name to be set (e.g. \"thrivy.co.ke\")."
   ) : true
 
   _dns_zone_required = var.enable_custom_domain && var.dns_mode == "full" && var.dns_zone_id == "" ? tobool(
@@ -551,8 +551,8 @@ module "dns" {
   source = "./modules/dns"
 
   enabled      = var.enable_custom_domain
-  project_name = local.project_name
-  domain_name  = var.custom_domain_name != "" ? join(".", slice(split(".", var.custom_domain_name), 1, length(split(".", var.custom_domain_name)))) : ""
+  project_name = var.dns_project_name != "" ? var.dns_project_name : local.project_name
+  domain_name  = var.dns_domain_name
   zone_id      = var.dns_zone_id
   dns_mode     = var.dns_mode
   environment  = var.environment

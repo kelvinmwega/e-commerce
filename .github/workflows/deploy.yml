@@ -665,10 +665,27 @@ jobs:
           [ "${{ needs.deploy-foundation.result }}" = "success" ] && [ "${{ needs.deploy-frontend-infra.result }}" = "success" ] && OVERALL="Deployment Successful" || OVERALL="Deployment Had Issues"
 
           # ── Live URLs ────────────────────────────────────────────────────
-          echo "▶ API (AWS):      ${API_URL}"
-          echo "▶ Frontend (AWS): ${FRONTEND_URL}"
-          [ -n "${API_CUSTOM}" ]  && echo "▶ API (custom):   ${API_CUSTOM}"
-          [ -n "${APP_CUSTOM}" ]  && echo "▶ App (custom):   ${APP_CUSTOM}"
+          echo ""
+          echo "══════════════════════════════════════════"
+          echo "  DEPLOYMENT URLS — ${ENV}"
+          echo "══════════════════════════════════════════"
+          echo "  API  (AWS):    ${API_URL}"
+          echo "  App  (AWS):    ${FRONTEND_URL:-pending}"
+          if [ -n "${API_CUSTOM}" ]; then
+            echo "  API  (custom): ${API_CUSTOM}"
+          else
+            # Show expected URL even if DNS not yet configured
+            if [ "${ENV}" = "prod" ]; then
+              echo "  API  (custom): https://api.car-parts.thrivy.co.ke  [DNS not yet configured]"
+              echo "  App  (custom): https://app.car-parts.thrivy.co.ke  [DNS not yet configured]"
+            else
+              echo "  API  (custom): https://api.${ENV}.car-parts.thrivy.co.ke  [DNS not yet configured]"
+              echo "  App  (custom): https://app.${ENV}.car-parts.thrivy.co.ke  [DNS not yet configured]"
+            fi
+          fi
+          [ -n "${APP_CUSTOM}" ]  && echo "  App  (custom): ${APP_CUSTOM}"
+          echo "══════════════════════════════════════════"
+          echo ""
 
           # ── CPanel CNAME reminder (cname mode) ───────────────────────────
           if [ "${CPANEL_RECORDS}" != "{}" ] && [ -n "${CPANEL_RECORDS}" ]; then
@@ -685,8 +702,8 @@ jobs:
 
           | Service | Default AWS URL | Custom Domain |
           |---------|----------------|---------------|
-          | **Backend API** | ${API_URL} | ${API_CUSTOM:-_not configured_} |
-          | **Frontend App** | ${FRONTEND_URL} | ${APP_CUSTOM:-_not configured_} |
+          | **Backend API** | ${API_URL} | ${API_CUSTOM:-$([ "${ENV}" = "prod" ] && echo "https://api.car-parts.thrivy.co.ke ⚠️ DNS pending" || echo "https://api.${ENV}.car-parts.thrivy.co.ke ⚠️ DNS pending")} |
+          | **Frontend App** | ${FRONTEND_URL:-pending} | ${APP_CUSTOM:-$([ "${ENV}" = "prod" ] && echo "https://app.car-parts.thrivy.co.ke ⚠️ DNS pending" || echo "https://app.${ENV}.car-parts.thrivy.co.ke ⚠️ DNS pending")} |
 
           ## Health
 
