@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import ProductGrid from '@/components/products/product-grid';
 import { getProducts } from '@/lib/api';
-import { ArrowRight, Wrench, Shield, Truck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import Image from 'next/image';
 
 export const metadata: Metadata = {
   title: 'Home | Car Parts E-Commerce',
@@ -45,8 +46,14 @@ export default async function HomePage() {
         <div className="container mx-auto px-4">
           <div className="grid gap-8 md:grid-cols-3">
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Wrench className="h-8 w-8" />
+              <div className="mb-4">
+                <Image
+                  src="/illustrations/quality-parts.svg"
+                  alt="Precision engineered quality parts — Victorian gear illustration"
+                  width={96}
+                  height={96}
+                  className="rounded-lg"
+                />
               </div>
               <h3 className="mb-2 text-xl font-semibold">Quality Parts</h3>
               <p className="text-muted-foreground">
@@ -55,8 +62,14 @@ export default async function HomePage() {
               </p>
             </div>
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Shield className="h-8 w-8" />
+              <div className="mb-4">
+                <Image
+                  src="/illustrations/warranty.svg"
+                  alt="Warranty included — Victorian certificate and wax seal illustration"
+                  width={96}
+                  height={96}
+                  className="rounded-lg"
+                />
               </div>
               <h3 className="mb-2 text-xl font-semibold">Warranty Included</h3>
               <p className="text-muted-foreground">
@@ -64,8 +77,14 @@ export default async function HomePage() {
               </p>
             </div>
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Truck className="h-8 w-8" />
+              <div className="mb-4">
+                <Image
+                  src="/illustrations/fast-shipping.svg"
+                  alt="Fast shipping — Victorian steam locomotive illustration"
+                  width={96}
+                  height={96}
+                  className="rounded-lg"
+                />
               </div>
               <h3 className="mb-2 text-xl font-semibold">Fast Shipping</h3>
               <p className="text-muted-foreground">
