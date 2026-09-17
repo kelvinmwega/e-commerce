@@ -6,14 +6,14 @@
 
 | Workflow       | Trigger                        | Purpose                            |
 | -------------- | ------------------------------ | ---------------------------------- |
-| `deploy.yml`   | Push/PR + manual dispatch      | CI (lint, test, build) + deploy    |
+| `deploy.yml`   | Push/PR + manual dispatch      | CI on push/PR; deploy on dispatch  |
 | `destroy.yml`  | Manual only                    | Teardown all infrastructure        |
 
 ## Deploy Pipeline (`deploy.yml`)
 
 ### Triggers
 
-- **Push** to `main`, `develop`, `feature/**` → CI + deploy (main/develop only)
+- **Push** to `main`, `develop` → CI only (jobs 1–4); deploys run only from `workflow_dispatch`
 - **Pull request** to `main`, `develop` → CI only
 - **Manual** (`workflow_dispatch`) → select environment, component, skip_tests
 

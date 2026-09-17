@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-**Car Parts E-Commerce Platform** - Production-ready, cloud-native e-commerce for automotive parts. Monorepo with serverless backend + modern frontend.
+**Car Parts E-Commerce Platform** - a cloud-native e-commerce proof of concept for automotive parts, built as an AWS learning project. Monorepo with a serverless backend and a Next.js frontend. The AWS stack was torn down in March 2026; deploys are manual-dispatch only.
 
 ## Quick Reference
 
@@ -77,7 +77,8 @@ cp apps/backend/.env.example apps/backend/.env
 - `apps/frontend/CLAUDE.md` - Next.js patterns, UI components
 - `infrastructure/CLAUDE.md` - Terraform modules, deployment
 - `.github/CLAUDE.md` - CI/CD workflows, secrets
+- `docs/README.md` - map of every document in the repository
 
 ---
 
-**Maintainer**: Kelvin Mwega | **Version**: 2.0.0 | **Updated**: 2025-01-25
+**Maintainer**: Kelvin Mwega | **Updated**: 2026-09-18
