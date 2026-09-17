@@ -43,12 +43,12 @@
     "@middy/core": "^5.4.0",
     "@middy/http-error-handler": "^5.4.0",
     "@middy/http-json-body-parser": "^5.4.0",
-    "bcrypt": "^5.1.1",
+    "bcrypt": "^6.0.0",
     "google-auth-library": "^9.15.1",
-    "jsonwebtoken": "^9.0.2",
+    "jsonwebtoken": "^9.0.3",
     "mongodb": "^6.10.0",
     "pino": "^9.5.0",
-    "sharp": "^0.33.5",
+    "sharp": "^0.35.4",
     "zod": "^3.23.8"
   },
   "devDependencies": {
