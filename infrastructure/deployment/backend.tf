@@ -1,7 +1,7 @@
 # Terraform Remote State Configuration
 #
 # Backend resources created by: ./scripts/init.sh
-# - S3 Bucket: carparts-terraform-state-581797537809
+# - S3 Bucket: carparts-terraform-state-<AWS_ACCOUNT_ID>  (replace with your own)
 # - DynamoDB Table: terraform-state-lock
 #
 # PARTIAL CONFIGURATION:
@@ -18,7 +18,7 @@
 terraform {
   backend "s3" {
     # S3 bucket for state storage (includes AWS account ID for global uniqueness)
-    bucket = "carparts-terraform-state-581797537809"
+    bucket = "carparts-terraform-state-<AWS_ACCOUNT_ID>" # replace with your own state bucket
 
     # State file path - PROVIDED AT RUNTIME via -backend-config
     # Do not hardcode here to maintain environment flexibility
@@ -33,6 +33,6 @@ terraform {
     dynamodb_table = "terraform-state-lock"
 
     # KMS key for encryption (optional, but recommended for production)
-    # kms_key_id = "arn:aws:kms:us-east-1:581797537809:key/KEY_ID"
+    # kms_key_id = "arn:aws:kms:us-east-1:<AWS_ACCOUNT_ID>:key/KEY_ID"
   }
 }

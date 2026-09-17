@@ -31,13 +31,13 @@ enable_mongodb_vpc_peering = false # Not available for M0 free tier
 # MONGODB ATLAS
 # =============================================================================
 
-mongodb_atlas_project_id = "638a74d62ed2477a79dabaf3" # Replace with actual project ID
+mongodb_atlas_project_id = "<ATLAS_PROJECT_ID>" # Replace with your Atlas project ID
 
 # POC Phase: M0 Free Tier (Shared Cluster)
 # ⚠️ IMPORTANT: M0 clusters CANNOT be created via Terraform API
 # You must manually create the cluster in MongoDB Atlas UI first, then import it:
 # 1. Create M0 cluster named "carparts-prod" in MongoDB Atlas UI
-# 2. Import: terraform import 'module.mongodb_atlas.mongodbatlas_cluster.main' '638a74d62ed2477a79dabaf3-carparts-prod'
+# 2. Import: terraform import 'module.mongodb_atlas.mongodbatlas_cluster.main' '<ATLAS_PROJECT_ID>-carparts-prod'
 # 3. Run terraform apply
 #
 # For paid accounts: Upgrade to M10+ for full Terraform automation + production features

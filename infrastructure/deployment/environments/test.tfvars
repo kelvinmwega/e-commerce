@@ -11,8 +11,8 @@ enable_nat_gateway         = false # Cost savings for test
 enable_mongodb_vpc_peering = false # Cost savings for test
 
 # MongoDB Atlas
-mongodb_atlas_project_id = "638a74d62ed2477a79dabaf3" # Replace with actual project ID
-mongodb_cluster_tier     = "M0"                       # Free tier for testing (shared cluster)
+mongodb_atlas_project_id = "<ATLAS_PROJECT_ID>" # Replace with your Atlas project ID
+mongodb_cluster_tier     = "M0"                 # Free tier for testing (shared cluster)
 mongodb_version          = "8.0"
 mongodb_atlas_region     = "US_EAST_1"
 mongodb_num_replicas     = 1

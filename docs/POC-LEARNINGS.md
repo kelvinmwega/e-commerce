@@ -290,7 +290,7 @@ headers: {
 
 ### Function-Specific Implementations
 
-#### Auth Lambda ([src/lambdas/auth/handler.ts](src/lambdas/auth/handler.ts))
+#### Auth Lambda ([src/lambdas/auth/handler.ts](../apps/backend/src/lambdas/auth/handler.ts))
 
 **Responsibilities**:
 
@@ -310,7 +310,7 @@ headers: {
 - `JWT_SECRET_ARN`: JWT signing key
 - `MONGODB_URI_SECRET`: Database credentials
 
-#### Products Lambda ([src/lambdas/products/handler.ts](src/lambdas/products/handler.ts))
+#### Products Lambda ([src/lambdas/products/handler.ts](../apps/backend/src/lambdas/products/handler.ts))
 
 **Responsibilities**:
 
@@ -340,7 +340,7 @@ headers: {
 }
 ```
 
-#### Users Lambda ([src/lambdas/users/handler.ts](src/lambdas/users/handler.ts))
+#### Users Lambda ([src/lambdas/users/handler.ts](../apps/backend/src/lambdas/users/handler.ts))
 
 **Responsibilities**:
 
@@ -560,7 +560,7 @@ export function validateBody<T extends z.ZodType>(
 
 **Solution**: Docker-based build for cross-platform compatibility.
 
-#### Build Script ([scripts/build-layer.sh](scripts/build-layer.sh))
+#### Build Script ([scripts/build-layer.sh](../apps/backend/scripts/build-layer.sh))
 
 ```bash
 #!/usr/bin/env bash
@@ -788,7 +788,7 @@ module "security" {
 
 terraform {
   backend "s3" {
-    bucket         = "carparts-terraform-state-581797537809"
+    bucket         = "carparts-terraform-state-<AWS_ACCOUNT_ID>"
     key            = "environments/${environment}/terraform.tfstate"
     region         = "us-east-1"
     encrypt        = true
@@ -800,7 +800,7 @@ terraform {
 **State Structure**:
 
 ```
-S3 Bucket: carparts-terraform-state-581797537809
+S3 Bucket: carparts-terraform-state-<AWS_ACCOUNT_ID>
 ├── environments/
 │   ├── test/
 │   │   └── terraform.tfstate
@@ -821,7 +821,7 @@ DynamoDB Table: carparts-terraform-locks
 
 ### Environment-Specific Configuration
 
-**Test Environment** ([deployment/environments/test.tfvars](deployment/environments/test.tfvars)):
+**Test Environment** ([deployment/environments/test.tfvars](../infrastructure/deployment/environments/test.tfvars)):
 
 ```hcl
 environment = "test"
@@ -833,7 +833,7 @@ enable_nat_gateway   = false          # No VPC peering
 log_retention_days   = 7              # Short retention
 ```
 
-**Production Environment** ([deployment/environments/prod.tfvars](deployment/environments/prod.tfvars)):
+**Production Environment** ([deployment/environments/prod.tfvars](../infrastructure/deployment/environments/prod.tfvars)):
 
 ```hcl
 environment = "prod"
@@ -853,7 +853,7 @@ alarm_email_endpoints       = ["ops@example.com"]
 
 ### GitHub Actions Workflow
 
-**Workflow File**: [.github/workflows/build-deploy.yml](.github/workflows/build-deploy.yml)
+**Workflow File**: [.github/workflows/build-deploy.yml](../.github/workflows/deploy.yml)
 
 **Trigger Strategy**:
 
@@ -1006,7 +1006,7 @@ done
 
 #### 4. E2E API Testing
 
-**Test Suite** ([tests/e2e/api.test.ts](tests/e2e/api.test.ts)):
+**Test Suite** ([tests/e2e/api.test.ts](../apps/backend/tests/e2e/api.test.ts)):
 
 ```typescript
 describe('E2E API Tests', () => {
@@ -1140,7 +1140,7 @@ Total: $0.51/month (1M requests)
 1. Enable MongoDB Atlas IP whitelist: `0.0.0.0/0` (public access)
 2. OR: Configure VPC peering (test environment uses public, prod uses VPC)
 
-**Code Fix** ([layers/shared/db-client.ts:53](layers/shared/db-client.ts#L53)):
+**Code Fix** ([layers/shared/db-client.ts:53](../apps/backend/layers/shared/db-client.ts#L53)):
 
 ```typescript
 cachedClient = new MongoClient(mongoUri, {
@@ -1164,7 +1164,7 @@ Error: Could not load the "sharp" module using the linux-x64 runtime
 
 **Solution**: Use Docker to build layer with Linux binaries.
 
-**Build Script** ([scripts/build-layer.sh:36](scripts/build-layer.sh#L36)):
+**Build Script** ([scripts/build-layer.sh:36](../apps/backend/scripts/build-layer.sh#L36)):
 
 ```bash
 docker run --rm \
@@ -1206,7 +1206,7 @@ resource "aws_secretsmanager_secret" "secrets" {
 
 **Solution**: Generate `package.json` for each module.
 
-**Build Script** ([scripts/build-layer.sh:88](scripts/build-layer.sh#L88)):
+**Build Script** ([scripts/build-layer.sh:88](../apps/backend/scripts/build-layer.sh#L88)):
 
 ```bash
 for module in db-client http validation jwt; do
@@ -1226,7 +1226,7 @@ done
 
 **Solution**: Configure CORS headers in API Gateway.
 
-**Terraform Configuration** ([deployment/modules/api-gateway/main.tf](deployment/modules/api-gateway/main.tf)):
+**Terraform Configuration** ([deployment/modules/api-gateway/main.tf](../infrastructure/deployment/modules/api-gateway/main.tf)):
 
 ```hcl
 resource "aws_apigatewayv2_api" "api" {
@@ -1429,6 +1429,6 @@ This migration represents **significant learning** in serverless architecture, A
 **Project Version**: 3.0.0
 **Related Documents**:
 
-- [CLAUDE.md](CLAUDE.md) - Development guide
+- [CLAUDE.md](../apps/backend/CLAUDE.md) - Development guide
 - [ADR-001-SERVERLESS-INFRASTRUCTURE.md](ADR-001-SERVERLESS-INFRASTRUCTURE.md) - Architecture decisions
 - [DYNAMODB-MIGRATION-PLAN.md](DYNAMODB-MIGRATION-PLAN.md) - Next phase plan (TBD)
