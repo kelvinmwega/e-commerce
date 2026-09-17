@@ -60,7 +60,7 @@ npm run dev -w packages/shared-types
 npm run dev:frontend
 ```
 
-For backend development, build the Lambdas and layer locally, then deploy to the test environment and run the end-to-end suite against it:
+For backend development, build the Lambdas and layer locally, then deploy to the test environment and run the end-to-end suite against it. On macOS and Windows the layer build runs `npm install` inside a Docker container so that `sharp` gets Linux binaries for the Lambda runtime, so **Docker must be running** or `npm run build:backend` stops at step 1:
 
 ```bash
 npm run build:backend   # compile Lambdas + layer
