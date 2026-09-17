@@ -38,9 +38,9 @@ on:
         type: boolean
         default: false
 
-# push to main → prod | push to develop → test
-# PR opened/updated → deploy to test (feature branch workflow)
-# manual dispatch → user choice
+# push to main / develop → CI only (jobs 1-4)
+# PR opened/updated      → CI only (jobs 1-4)
+# manual dispatch        → CI + deploy to the chosen environment
 
 concurrency:
   group: deploy-${{ github.head_ref || github.ref }}
