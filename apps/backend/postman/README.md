@@ -5,7 +5,7 @@ This directory contains the Postman collection for testing the Car Parts E-Comme
 ## Prerequisites
 
 1. [Postman](https://www.postman.com/downloads/) installed
-2. Deployed Car Parts E-Commerce API (see [deployment/README.md](../deployment/README.md))
+2. Deployed Car Parts E-Commerce API (see [deployment/README.md](../../../infrastructure/deployment/README.md))
 
 ## Setup Instructions
 
@@ -131,8 +131,8 @@ Alternatively, use [Postman Environments](https://learning.postman.com/docs/send
 ## Additional Resources
 
 - [Main README](../README.md) - Project overview and setup
-- [Deployment Guide](../deployment/README.md) - Infrastructure deployment instructions
-- [API Architecture](../ADR-001-SERVERLESS-INFRASTRUCTURE.md) - Architectural decisions
+- [Deployment Guide](../../../infrastructure/deployment/README.md) - Infrastructure deployment instructions
+- [API Architecture](../../../docs/ADR-001-SERVERLESS-INFRASTRUCTURE.md) - Architectural decisions
 
 ## Support
 

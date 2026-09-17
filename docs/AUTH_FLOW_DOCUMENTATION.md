@@ -15,24 +15,24 @@ This application uses **NextAuth.js v5** with a **Credentials Provider** to auth
 
 ## Architecture Components
 
-### 1. **NextAuth Configuration** ([src/lib/auth.ts](src/lib/auth.ts))
+### 1. **NextAuth Configuration** ([src/lib/auth.ts](../apps/frontend/src/lib/auth.ts))
 
 Central authentication configuration that bridges NextAuth with the backend API.
 
-### 2. **API Layer** ([src/lib/api.ts](src/lib/api.ts))
+### 2. **API Layer** ([src/lib/api.ts](../apps/frontend/src/lib/api.ts))
 
 HTTP client with retry logic, timeout handling, and error classification.
 
 ### 3. **Form Components**
 
-- **Sign In Form** ([src/components/auth/signin-form.tsx](src/components/auth/signin-form.tsx))
-- **Sign Up Form** ([src/components/auth/signup-form.tsx](src/components/auth/signup-form.tsx))
+- **Sign In Form** ([src/components/auth/signin-form.tsx](../apps/frontend/src/components/auth/signin-form.tsx))
+- **Sign Up Form** ([src/components/auth/signup-form.tsx](../apps/frontend/src/components/auth/signup-form.tsx))
 
-### 4. **Middleware** ([src/middleware.ts](src/middleware.ts))
+### 4. **Middleware** ([src/middleware.ts](../apps/frontend/src/middleware.ts))
 
 Route protection for `/user/*` and `/admin/*` paths.
 
-### 5. **Validation Schemas** ([src/lib/validations.ts](src/lib/validations.ts))
+### 5. **Validation Schemas** ([src/lib/validations.ts](../apps/frontend/src/lib/validations.ts))
 
 Zod schemas for form validation.
 
@@ -182,7 +182,7 @@ sequenceDiagram
 
 **Step 2: NextAuth Authorization**
 
-- NextAuth invokes `authorize()` function in [src/lib/auth.ts:13](src/lib/auth.ts#L13)
+- NextAuth invokes `authorize()` function in [src/lib/auth.ts:13](../apps/frontend/src/lib/auth.ts#L13)
 - Calls backend API: `apiSignIn({email, password})`
 - Backend validates credentials against database
 
@@ -294,12 +294,12 @@ interface Session {
 
 ### Session Callbacks
 
-**JWT Callback** ([src/lib/auth.ts:44-50](src/lib/auth.ts#L44-L50))
+**JWT Callback** ([src/lib/auth.ts:44-50](../apps/frontend/src/lib/auth.ts#L44-L50))
 
 - Runs when JWT is created or updated
 - Adds user metadata to the token
 
-**Session Callback** ([src/lib/auth.ts:52-59](src/lib/auth.ts#L52-L59))
+**Session Callback** ([src/lib/auth.ts:52-59](../apps/frontend/src/lib/auth.ts#L52-L59))
 
 - Runs when session is accessed
 - Exposes token data to the client-side session
@@ -310,7 +310,7 @@ interface Session {
 
 ### Middleware-Based Protection
 
-[src/middleware.ts](src/middleware.ts) protects routes using NextAuth's `withAuth` wrapper.
+[src/middleware.ts](../apps/frontend/src/middleware.ts) protects routes using NextAuth's `withAuth` wrapper.
 
 ```mermaid
 graph TD
@@ -410,7 +410,7 @@ import { signOut } from "next-auth/react"
 
 ### Client-Side Error Types
 
-Defined in [src/types/errors.ts](src/types/errors.ts):
+Defined in [src/types/errors.ts](../apps/frontend/src/types/errors.ts):
 
 | Error Type        | Description             | Retry? |
 | ----------------- | ----------------------- | ------ |
@@ -422,7 +422,7 @@ Defined in [src/types/errors.ts](src/types/errors.ts):
 
 ### Retry Logic
 
-The API client ([src/lib/api.ts:68-129](src/lib/api.ts#L68-L129)) implements:
+The API client ([src/lib/api.ts:68-129](../apps/frontend/src/lib/api.ts#L68-L129)) implements:
 
 - **Max retries**: 3 attempts
 - **Backoff strategy**: Exponential (1s, 2s, 4s)
@@ -519,7 +519,7 @@ NEXTAUTH_SECRET=your-secret-key-here
 # (NEXT_PUBLIC_ prefix makes it available to client)
 ```
 
-See [.env.example](.env.example) for full configuration.
+See [.env.example](../apps/frontend/.env.example) for full configuration.
 
 ---
 
@@ -665,5 +665,5 @@ interface Session {
 
 - [NextAuth.js Documentation](https://next-auth.js.org/)
 - [Backend API Documentation](https://github.com/kelvinmwega/car-parts-e-commerce)
-- [CLAUDE.md](CLAUDE.md) - Project context for AI assistants
+- [CLAUDE.md](../apps/frontend/CLAUDE.md) - Project context for AI assistants
 - [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) - Environment configuration guide

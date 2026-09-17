@@ -461,7 +461,7 @@ const params = {
 
 ### Replace `db-client.ts` with `dynamodb-client.ts`
 
-#### New DynamoDB Client ([layers/shared/dynamodb-client.ts](layers/shared/dynamodb-client.ts))
+#### New DynamoDB Client (`layers/shared/dynamodb-client.ts`)
 
 ```typescript
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
@@ -643,7 +643,7 @@ export function generateId(prefix: string): string {
 
 ### Update Layer Build Script
 
-**Add DynamoDB Client to Layer** ([scripts/build-layer.sh](scripts/build-layer.sh)):
+**Add DynamoDB Client to Layer** ([scripts/build-layer.sh](../apps/backend/scripts/build-layer.sh)):
 
 ```bash
 MODULES=(
@@ -818,7 +818,7 @@ const user = await usersCollection.findOne({ _id: userId });
 
 **Strategy**: Migrate existing MongoDB data to DynamoDB.
 
-**Migration Script** ([scripts/migrate-to-dynamodb.ts](scripts/migrate-to-dynamodb.ts)):
+**Migration Script** (`scripts/migrate-to-dynamodb.ts`):
 
 ```typescript
 import { MongoClient } from 'mongodb';
@@ -1071,7 +1071,7 @@ output "stream_arn" {
 
 ### IAM Policy for Lambda Access
 
-**Update Lambda Execution Role** ([deployment/modules/lambda/main.tf](deployment/modules/lambda/main.tf)):
+**Update Lambda Execution Role** ([deployment/modules/lambda/main.tf](../infrastructure/deployment/modules/lambda/main.tf)):
 
 ```hcl
 # Add DynamoDB permissions to Lambda execution role
@@ -1122,7 +1122,7 @@ environment_variables = {
 
 ### Unit Tests
 
-**Update Unit Tests** ([src/lambdas/auth/handler.test.ts](src/lambdas/auth/handler.test.ts)):
+**Update Unit Tests** (`src/lambdas/auth/handler.test.ts`):
 
 ```typescript
 import { mockClient } from 'aws-sdk-client-mock';
@@ -1342,5 +1342,5 @@ This migration plan provides a **comprehensive, low-risk strategy** to transitio
 **Related Documents**:
 
 - [POC-LEARNINGS.md](POC-LEARNINGS.md) - Phase 1 learnings
-- [CLAUDE.md](CLAUDE.md) - Development guide
+- [CLAUDE.md](../apps/backend/CLAUDE.md) - Development guide
 - [NEXT-PHASE-PLAN.md](NEXT-PHASE-PLAN.md) - Complete roadmap

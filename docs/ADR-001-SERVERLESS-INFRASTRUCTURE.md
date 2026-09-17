@@ -2187,9 +2187,9 @@ default_tags {
 
 ### Internal Documentation
 
-1. [SERVERLESS_MIGRATION_GUIDE.md](./SERVERLESS_MIGRATION_GUIDE.md) - Detailed migration roadmap
-2. [ADR-002: Database Migration Strategy](./ADR-002-DATABASE-MIGRATION.md) (To be created)
-3. [ADR-003: CI/CD Pipeline Design](./ADR-003-CICD-PIPELINE.md) (To be created)
+1. `SERVERLESS_MIGRATION_GUIDE.md` - Detailed migration roadmap
+2. `ADR-002: Database Migration Strategy` (To be created)
+3. `ADR-003: CI/CD Pipeline Design` (To be created)
 
 ---
 

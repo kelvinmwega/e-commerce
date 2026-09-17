@@ -234,13 +234,13 @@ because a secret with this name is already scheduled for deletion.
 
 Both GitHub Actions workflows automatically handle secret cleanup:
 
-**Build & Deploy Workflow** ([build-deploy.yml](../.github/workflows/build-deploy.yml)):
+**Build & Deploy Workflow** ([build-deploy.yml](../../.github/workflows/deploy.yml)):
 
 - Runs cleanup **before** `terraform apply`
 - Enabled by default (can be disabled via `cleanup_secrets: false` input)
 - Safe to run (idempotent - won't fail if secrets don't exist)
 
-**Destroy Workflow** ([destroy.yml](../.github/workflows/destroy.yml)):
+**Destroy Workflow** ([destroy.yml](../../.github/workflows/destroy.yml)):
 
 - Runs cleanup **before** `terraform destroy`
 - Ensures clean state for subsequent deployments

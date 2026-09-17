@@ -104,6 +104,9 @@ jobs:
       - name: Build shared types
         run: npm run build -w packages/shared-types
 
+      - name: Check documentation links
+        run: npm run check:docs
+
       - uses: actions/upload-artifact@v4
         with:
           name: shared-types-${{ github.sha }}

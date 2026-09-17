@@ -2,7 +2,7 @@
 
 A modern, full-stack e-commerce application for car parts built with Next.js 15, TypeScript, and shadcn/ui.
 
-> **Note:** This application has been fully migrated from React 16.8.6 to Next.js 15. See [MIGRATION_SUMMARY.md](./MIGRATION_SUMMARY.md) for details.
+> **Note:** This application has been fully migrated from React 16.8.6 to Next.js 15. See [MIGRATION_SUMMARY.md](../../docs/MIGRATION_SUMMARY.md) for details.
 
 ## 🚀 Technology Stack
 
@@ -107,8 +107,8 @@ Visit [http://localhost:3000](http://localhost:3000)
 
 ## 📚 Documentation
 
-- [Migration Summary](./MIGRATION_SUMMARY.md) - Complete migration details
-- [Refactoring Guide](./REFACTORING_GUIDE.md) - Comprehensive migration guide
+- [Migration Summary](../../docs/MIGRATION_SUMMARY.md) - Complete migration details
+- [Refactoring Guide](../../docs/REFACTORING_GUIDE.md) - Comprehensive migration guide
 - [Next.js Documentation](https://nextjs.org/docs)
 - [shadcn/ui Documentation](https://ui.shadcn.com)
 

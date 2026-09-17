@@ -372,8 +372,8 @@ const isProduction = ENV.SERVER.IS_PRODUCTION;
 
 ### Project Documentation
 
-- [AUTH_FLOW_DOCUMENTATION.md](AUTH_FLOW_DOCUMENTATION.md) - Complete auth flow with diagrams
-- [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) - Environment setup guide
+- [AUTH_FLOW_DOCUMENTATION.md](../../docs/AUTH_FLOW_DOCUMENTATION.md) - Complete auth flow with diagrams
+- [ENVIRONMENT_SETUP.md](../../docs/ENVIRONMENT_SETUP.md) - Environment setup guide
 - [README.md](README.md) - Quick start guide
 - Backend API: [car-parts-e-commerce](https://github.com/kelvinmwega/car-parts-e-commerce)
 

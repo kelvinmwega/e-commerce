@@ -110,7 +110,7 @@ npm run build:lambdas    # Build Lambda functions
 
 ### Deployment
 
-See [deployment/README.md](deployment/README.md) for infrastructure deployment.
+See [deployment/README.md](../../infrastructure/deployment/README.md) for infrastructure deployment.
 
 ## Project Structure
 
@@ -471,8 +471,8 @@ All Lambda functions have X-Ray tracing enabled for request flow analysis.
 
 ## Documentation
 
-- [Infrastructure Deployment](deployment/README.md) - Terraform setup and deployment
-- [ADR-001: Serverless Architecture](ADR-001-SERVERLESS-INFRASTRUCTURE.md) - Architecture decisions
+- [Infrastructure Deployment](../../infrastructure/deployment/README.md) - Terraform setup and deployment
+- [ADR-001: Serverless Architecture](../../docs/ADR-001-SERVERLESS-INFRASTRUCTURE.md) - Architecture decisions
 - [Claude AI Context](CLAUDE.md) - AI assistant context
 
 ## License

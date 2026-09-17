@@ -29,6 +29,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
     "format:terraform": "terraform fmt -recursive infrastructure/",
     "type-check": "npm run type-check --workspaces --if-present",
+    "check:docs": "node scripts/check-docs-links.mjs",
     "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
     "clean:cache": "rm -rf node_modules/.cache apps/*/node_modules/.cache packages/*/node_modules/.cache",
     "deploy:backend": "npm run deploy -w apps/backend",

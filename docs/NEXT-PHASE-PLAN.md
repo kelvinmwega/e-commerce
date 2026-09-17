@@ -651,7 +651,7 @@ API Gateway
 Lambda Function (Auth, Users, Products)
 ```
 
-**Implementation** ([src/lambdas/authorizer/handler.ts](src/lambdas/authorizer/handler.ts)):
+**Implementation** (`src/lambdas/authorizer/handler.ts`):
 
 ```typescript
 import { APIGatewayAuthorizerResult, APIGatewayTokenAuthorizerEvent, Context } from 'aws-lambda';
@@ -832,7 +832,7 @@ User → API Gateway → Lambda Authorizer → Auth Lambda → DynamoDB
 
 ### 2. CloudWatch Dashboards
 
-**Create Dashboard** ([deployment/modules/observability/dashboard.tf](deployment/modules/observability/dashboard.tf)):
+**Create Dashboard** (`deployment/modules/observability/dashboard.tf`):
 
 ```hcl
 resource "aws_cloudwatch_dashboard" "main" {
@@ -1108,4 +1108,4 @@ This comprehensive plan transforms the Car Parts E-Commerce application from **P
 
 - [POC-LEARNINGS.md](POC-LEARNINGS.md) - Phase 1 learnings
 - [DYNAMODB-MIGRATION-PLAN.md](DYNAMODB-MIGRATION-PLAN.md) - Detailed migration guide
-- [CLAUDE.md](CLAUDE.md) - Development guide
+- [CLAUDE.md](../apps/backend/CLAUDE.md) - Development guide
