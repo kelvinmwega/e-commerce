@@ -17,13 +17,13 @@
     "@aws-sdk/client-s3": "^3.1013.0",
     "@aws-sdk/client-secrets-manager": "^3.1013.0",
     "@aws-sdk/lib-storage": "^3.1013.0",
-    "bcrypt": "^5.1.1",
+    "bcrypt": "^6.0.0",
     "google-auth-library": "^9.15.1",
-    "jsonwebtoken": "^9.0.2",
+    "jsonwebtoken": "^9.0.3",
     "mongodb": "^6.10.0",
     "pino": "^9.5.0",
     "pino-pretty": "^13.1.2",
-    "sharp": "^0.33.5",
+    "sharp": "^0.35.4",
     "zod": "^3.23.8"
   },
   "devDependencies": {
