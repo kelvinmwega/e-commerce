@@ -35,7 +35,7 @@
     "deploy:backend": "npm run deploy -w apps/backend",
     "deploy:frontend": "echo 'Frontend deploys via CI/CD pipeline (ECS Fargate). See .github/workflows/frontend-deploy.yml'",
     "deploy:infra": "cd infrastructure && terraform apply",
-    "prepare": "husky install || exit 0"
+    "prepare": "husky || exit 0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

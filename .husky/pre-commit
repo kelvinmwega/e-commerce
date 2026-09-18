@@ -1,6 +1,3 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
 # Type check all workspaces before commit (fail fast, cheaper than CI)
 echo "🔍 Running TypeScript type checks..."
 
